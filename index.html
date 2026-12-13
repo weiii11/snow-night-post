@@ -50,7 +50,16 @@ svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-wi
 #stick{width:98px;height:98px;background:#201a322a}#stick i{width:38px;height:38px;left:50%;top:50%;background:#ffeac6b0}#marker{width:22px;height:11px;opacity:0;box-shadow:0 0 10px #ffcf77}
 .gold,.red,.outline{display:inline-flex;justify-content:center;align-items:center;font-size:15px;font-weight:600;letter-spacing:.045em;min-height:45px;padding:11px 23px;border-radius:32px}
 .gold{border:1px solid #ffe1a9;color:#4d2118;background:linear-gradient(#ffebbf,#edb95f);box-shadow:inset 0 0 0 3px #f7cb80, inset 0 0 0 4px #9d5b2b77,0 5px 20px #130f1f7d;min-width:176px;animation:appear .38s ease-out}
-#unseal{animation:pulse 1s infinite alternate}
+#unseal{position:fixed;border-radius:50%;transform:translate(-50%,-50%);background:transparent;touch-action:manipulation}
+#unseal:before{content:"";position:absolute;inset:2%;border:1px solid #ffe8afba;border-radius:50%;box-shadow:0 0 15px #ffc96888;animation:invite 1.8s infinite ease-out}
+#unseal span{white-space:nowrap;position:absolute;top:calc(89vh - var(--ball-y) + 50%);top:calc(89dvh - var(--ball-y) + 50%);left:50%;transform:translate(-50%,-50%);color:#ffebba;text-shadow:0 1px 3px #1a0e12,0 2px 7px #140b0b;font:600 16px var(--serif);letter-spacing:.14em;pointer-events:none}
+@keyframes invite{0%{opacity:.9;transform:scale(.97)}100%{opacity:0;transform:scale(1.34)}}
+#move-hint{display:none;pointer-events:none;position:fixed;bottom:calc(7% + env(safe-area-inset-bottom));left:6vw;width:clamp(68px,21vw,90px);aspect-ratio:1;border-radius:50%;background:#0d192c38;border:1px solid #fff0c397;color:#fff0cb;opacity:.69}
+#move-hint svg{width:100%;height:100%;stroke-width:2;filter:drop-shadow(0 1px 3px #191528)}
+#move-hint circle{fill:#fff7dc36;stroke-width:1.2}
+@media (pointer:coarse),(any-pointer:coarse){#stick[hidden]~#market-ui #move-hint{display:block}.jump{top:calc(var(--top) + 52px);bottom:auto}}
+#gift-image{display:block;margin:0 auto 8px;max-width:100%;max-height:42dvh;user-select:auto;-webkit-touch-callout:default}
+#url{font-size:16px;text-overflow:ellipsis}
 .tiny{font-size:14px;letter-spacing:2px;color:#ffe6ba;text-shadow:0 1px 6px #000,0 1px 3px #000;padding:5px 11px;text-decoration:underline;text-underline-offset:6px;text-decoration-color:#f2c4858c}
 #machine-ui .bottom{bottom:calc(max(3.6%,14px) + env(safe-area-inset-bottom));gap:6px}
 dialog{box-sizing:border-box;user-select:text;width:min(94vw,470px);max-width:96vw;max-height:92vh;max-height:92dvh;padding:32px 30px 26px;text-align:center;border:1px solid #ffe7af;box-shadow:0 18px 90px #04071b80,inset 0 0 0 5px #f9ebce,inset 0 0 0 6px #c18b42ae;color:var(--ink);background:linear-gradient(125deg,#fff7e4,#f8e5c2);border-radius:16px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b5814577 transparent}
@@ -107,6 +116,10 @@ input::placeholder,textarea::placeholder{color:#957558}
   .jump{top:calc(var(--top) + 56px);bottom:auto}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-height:720px) and (min-height:581px) and (max-width:700px){#machine-ui .bottom{bottom:max(2.1%,env(safe-area-inset-bottom));gap:4px}}
+@media(max-height:580px){#unseal span{font-size:14px}}
+body[data-gift] .machine-title{top:calc(var(--top) + 49px);border-radius:16px;background:#101c31d9;padding:6px 14px;max-width:88vw;font-size:16px}
+@media(min-width:720px){body[data-gift] .machine-title{max-width:45vw;top:2.3vh}}
 
 </style>
 </head>
@@ -143,6 +156,7 @@ input::placeholder,textarea::placeholder{color:#957558}
 <div id="marker"></div><div id="stick" hidden><i></i></div>
 <div id="speech" role="status" hidden></div>
 <div id="market-ui" hidden>
+  <div id="move-hint" aria-hidden="true"><svg viewBox="0 0 80 80"><path d="M34 15l6-6 6 6M34 65l6 6 6-6M15 34l-6 6 6 6M65 34l6 6-6 6"/><circle cx="40" cy="40" r="14"/></svg></div>
   <button class="glass jump" data-place="machine"><svg><use href="#globe"/></svg>去扭蛋机</button>
   <div class="bottom">
     <p id="tip" class="tip"></p>
@@ -150,11 +164,11 @@ input::placeholder,textarea::placeholder{color:#957558}
   </div>
 </div>
 <div id="machine-ui" hidden>
+  <button id="unseal" aria-label="轻触扭蛋，拆开祝福" hidden><span>轻触扭蛋拆开</span></button>
   <div class="machine-title" id="dedication" hidden></div>
   <div class="bottom">
     <button class="tiny" id="inspect">靠近看小镇</button>
     <button id="turn" class="gold">转动扭蛋机</button>
-    <button id="unseal" class="gold" hidden>拆开扭蛋</button>
     <span id="rolling" class="tip" hidden>一颗祝福正落下来…</span>
   </div>
 </div>
@@ -208,7 +222,8 @@ input::placeholder,textarea::placeholder{color:#957558}
   <button data-close aria-label="关闭">×</button>
   <h2 id="sent-title"></h2><p class="sub" id="sent-description"></p>
   <input readonly id="url" aria-label="礼物链接" hidden>
-  <button id="share" class="plain"></button>
+  <img id="gift-image" alt="可以长按保存的祝福" hidden>
+  <div class="line"><button id="share" class="plain"></button><button id="copy-link" class="plain" hidden>复制链接</button></div>
   <div class="line actions"><button class="red" id="more">继续扭</button><button class="outline" id="return">回集市</button></div>
 </dialog>
 <dialog id="login-dialog" aria-label="邮箱保存">
@@ -925,7 +940,189 @@ function buildVillage(K) {
     }
     box(g,0,y+rise+.16,0,.16,.14,depth+.05,snow);
   }
-  function oldHouse(x,z,yaw,w,d,h,rise,idx,near) {
+  // Street-level miniature theatres. The three signs and the interior panels
+  // share a painted backing so each window only needs one sheet of real glass.
+  const shopNames = ['SPIELZEUG','PÂTISSERIE','HORLOGERIE'];
+  const vitrines = shopNames.map((label,style)=>{
+    const canvas=document.createElement('canvas');canvas.width=480;canvas.height=640;
+    const ctx=canvas.getContext('2d');
+    const tone=['#12484a','#80303d','#303352'][style];
+    const lit=ctx.createRadialGradient(240,332,30,240,288,364);
+    lit.addColorStop(0,'#f8c17f');lit.addColorStop(.54,'#bd6335');lit.addColorStop(1,'#35182b');
+    rectangle(ctx,0,0,480,640,lit);
+    for(let i=0;i<29;i++)rectangle(ctx,10+i*16,0,6,640,'#7d3e2926');
+    for(let n=0;n<18;n++){
+      const x=30+(n*172.2)%420,y=80+(n*115.4)%230;
+      ctx.fillStyle='#fff0ab91';ctx.beginPath();
+      for(let j=0;j<8;j++){
+        const r=j%2?2:5+n%6;
+        ctx.lineTo(x+Math.cos(tau*j/8)*r,y+Math.sin(tau*j/8)*r);
+      }
+      ctx.fill();
+    }
+    for(const side of [-1,1]){
+      ctx.save();ctx.translate(side===1?0:480,0);ctx.scale(side,1);
+      for(let i=0;i<7;i++){
+        const w=120-16*i;
+        ctx.fillStyle=i%2?'#5f1b28':'#902735';
+        ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(w,0);
+        ctx.quadraticCurveTo(w,169,w*.34,311);ctx.lineTo(w*.78,633);
+        ctx.lineTo(0,640);ctx.fill();
+      }
+      rectangle(ctx,0,306,43,10,'#e9b04d');
+      oval(ctx,44,323,7,14,'#ffc16b');
+      ctx.restore();
+    }
+    const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+    const back=new T.MeshBasicMaterial({map:texture,toneMapped:false});
+    const sign=document.createElement('canvas');sign.width=512;sign.height=88;
+    const c=sign.getContext('2d');
+    rectangle(c,0,0,512,88,tone);
+    c.strokeStyle='#e4ad68';c.lineWidth=3;c.strokeRect(6,6,500,76);
+    c.fillStyle='#ffe5ac';c.font='bold 47px Georgia,serif';c.textAlign='center';
+    c.fillText(label,256,61,400);
+    for(const x of [30,482]){oval(c,x,44,7,7,'#ffdc95');oval(c,x,44,3,3,tone);}
+    const enamel=new T.CanvasTexture(sign);enamel.colorSpace=T.SRGBColorSpace;
+    return {back,sign:new T.MeshBasicMaterial({map:enamel,toneMapped:false})};
+  });
+  const reflection=document.createElement('canvas');reflection.width=reflection.height=256;
+  const glassInk=reflection.getContext('2d');
+  const rim=glassInk.createRadialGradient(128,130,75,128,130,175);
+  rim.addColorStop(0,'#ecf7ff13');rim.addColorStop(.49,'#f3fbff21');rim.addColorStop(1,'#edfaff84');
+  rectangle(glassInk,0,0,256,256,rim);
+  for(const [x,width,opacity] of [[82,33,'39'],[116,6,'30'],[269,14,'29'],[303,36,'28']]){
+    line(glassInk,x,0,x-129,256,width,'#fffbf0'+opacity);
+  }
+  for(let n=0;n<225;n++){
+    const x=128+125*Math.sin(n*3.172),y=250-17*(.5+.5*Math.cos(n*6.51));
+    oval(glassInk,x,y,.7+(n%5)*.24,.8+n%3,'#fcf9ef5d');
+  }
+  const pane=material(0xe0f0ff,{map:new T.CanvasTexture(reflection),transparent:true,
+    roughness:.083,metalness:.52,envMapIntensity:2.25,depthWrite:false,
+    emissive:0xa4ccfb,emissiveIntensity:.68});
+  const cherry=material(0xc82e27,{emissive:0x592019,emissiveIntensity:.72});
+  const mint=material(0x2e7870,{emissive:0x133a37,emissiveIntensity:.89});
+  const biscuit=material(0xe18e42,{emissive:0xb45f21,emissiveIntensity:.76});
+  const trim=[mint,cherry,0x303352];
+  function displayCase(parent,side,style,w,first,front){
+    const X=side*w*.319;
+    const g=group(parent,X,0,front+.016);
+    g.scale.set(w*.29/1.64,first/2.16,1);
+    const face=(p,x,y,z,r,m,n=12)=>cyl(p,x,y,z,r,r,.031,m,n).rotation.x=Math.PI/2;
+    const hue=trim[style];
+    box(g,0,.154,.308,1.64,.304,.623,hue);
+    box(g,0,.147,.624,1.51,.17,.028,gold);
+    box(g,0,.147,.643,1.46,.135,.021,hue);
+    box(g,0,.32,.323,1.698,.073,.71,warmWood);
+    box(g,0,.37,.328,1.53,.032,.598,warmSnow);
+    box(g,0,.34,.657,1.69,.042,.081,gold);
+    mesh(g,new T.PlaneGeometry(1.53,1.48),vitrines[style].back,0,1.095,.015);
+    mesh(g,new T.PlaneGeometry(1.5,1.45),pane,0,1.096,.606).renderOrder=1;
+    for(const sign of [-1,1]){
+      box(g,sign*.778,1.102,.299,.085,1.615,.605,oak);
+      box(g,sign*.772,1.095,.62,.126,1.626,.12,hue);
+      box(g,sign*.77,1.106,.683,.026,1.508,.017,gold);
+      for(const y of [.447,1.775])box(g,sign*.772,y,.61,.149,.088,.163,gold);
+      const dx=sign*.459;
+      rod(g,[dx,1.823,.351],[dx,1.594,.351],.01,oak,5);
+      cyl(g,dx,1.587,.351,.036,.114,.086,gold,8);
+      ball(g,dx,1.526,.351,.054,.062,.054,luminous,6);
+      glow(g,dx,1.49,.48,.92,0xff922e,.52);
+    }
+    box(g,0,1.98,.334,1.713,.325,.741,hue);
+    mesh(g,new T.PlaneGeometry(1.58,.268),vitrines[style].sign,0,1.989,.709);
+    box(g,0,2.15,.36,1.736,.073,.796,oak);
+    box(g,0,2.202,.363,1.75,.061,.81,snow);
+    for(let i=-6;i<=6;i++){
+      const y=1.83-.108*(1-i*i/36);
+      ball(g,i*.13,y,.704,.102,.067,.068,green,5);
+      if(i%2)bulb(g,i*.13,y-.02,.776,.022,0xffd095,.29);
+      else ball(g,i*.13,y-.025,.775,.036,.041,.04,cherry,5);
+    }
+    // A teddy with bandana or a tiny locomotive carrying a wrapped parcel.
+    if(style===0&&side<0){
+      for(const s of [-1,1]){
+        ball(g,s*.226,1.329,.306,.099,.106,.077,biscuit,7);
+        ball(g,s*.226,1.329,.36,.061,.068,.03,warmWood,6);
+        ball(g,s*.284,.772,.313,.101,.213,.112,biscuit,7).rotation.z=.62*s;
+        ball(g,s*.169,.523,.426,.141,.131,.116,biscuit,7);
+        ball(g,s*.169,.523,.51,.096,.081,.04,warmSnow,7);
+      }
+      ball(g,0,.692,.292,.26,.287,.187,biscuit,10);
+      ball(g,0,.71,.445,.162,.184,.052,warmSnow,8);
+      ball(g,0,1.153,.29,.302,.252,.218,biscuit,11);
+      ball(g,0,1.098,.489,.135,.091,.073,warmSnow,9);
+      ball(g,0,1.131,.556,.048,.031,.018,beam,7);
+      for(const s of [-1,1]){
+        ball(g,s*.11,1.196,.503,.029,.034,.024,beam,7);
+        ball(g,s*.094,1.197,.527,.009,.01,.008,luminous,5);
+        ball(g,s*.077,.92,.485,.089,.055,.051,cherry,6).rotation.z=s*.25;
+      }
+      ball(g,0,.92,.512,.05,.05,.045,cherry,6);
+      cargo(g,.517,.395,.333,.268,mint);
+    }else if(style===0){
+      box(g,0,.528,.32,1.361,.067,.327,cherry);
+      for(const x of [-.57,-.31,.038,.326,.563]){
+        face(g,x,.477,.5,.101,beam);face(g,x,.477,.521,.065,gold);face(g,x,.477,.54,.033,cherry);
+      }
+      cargo(g,-.463,.565,.317,.344,cherry);
+      box(g,-.036,.819,.312,.371,.552,.325,mint);
+      box(g,-.036,.906,.48,.193,.203,.018,amber);
+      box(g,-.036,1.117,.303,.441,.066,.417,cherry);
+      cyl(g,.38,.74,.306,.172,.172,.521,mint,10).rotation.z=-Math.PI/2;
+      cyl(g,.522,.988,.304,.095,.064,.198,gold,8);
+      cyl(g,.52,1.09,.304,.117,.117,.064,cherry,8);
+      for(const x of [.221,.402,.61])cyl(g,x,.74,.306,.178,.178,.037,gold,10).rotation.z=-Math.PI/2;
+      for(let i=0;i<3;i++)ball(g,.508-i*.067,1.187+i*.109,.297,.036+i*.013,.047+i*.01,.05,warmSnow,6);
+    }else if(style===1&&side<0){
+      for(const s of [-1,1]){
+        box(g,s*.444,.402,.313,.186,.036,.366,gold);
+        for(let i=0;i<4;i++)cyl(g,s*.44,.47+i*.093,.316,.084,.084,.077,[mint,cherry,biscuit,warmSnow][i],9);
+      }
+      cyl(g,0,.531,.322,.081,.122,.263,gold,9);
+      cyl(g,0,.694,.322,.302,.243,.06,warmSnow,12);
+      for(let tier=0;tier<3;tier++){
+        const r=.243-.053*tier,y=.822+.198*tier;
+        cyl(g,0,y,.312,r,r,.193,warmSnow,12);
+        cyl(g,0,y,.312,r+.005,r+.005,.046,cherry,12);
+        for(let i=0;i<8;i++)ball(g,Math.sin(i*tau/8)*r*.91,y+.096,.312+Math.cos(i*tau/8)*r*.91,.036,.037,.033,tier===2?cherry:warmSnow,5);
+      }
+      ball(g,0,1.376,.31,.075,.087,.075,cherry,7);
+    }else if(style===1){
+      box(g,0,.693,.294,.818,.614,.369,biscuit);
+      gable(g,0,.984,.294,.832,.405,.368,biscuit);
+      box(g,0,.59,.49,.172,.401,.037,oak);
+      for(const s of [-1,1]){
+        box(g,s*.219,1.206,.301,.671,.099,.51,warmSnow).rotation.z=-s*.735;
+        box(g,s*.249,.783,.488,.207,.237,.025,luminous);
+        box(g,s*.249,.783,.505,.025,.237,.017,oak);box(g,s*.249,.783,.505,.207,.026,.017,oak);
+        for(let i=0;i<5;i++)ball(g,s*(i*.092+.037),1.37-i*.08,.55,.038,.038,.035,i%2?mint:cherry,5);
+        cyl(g,s*.556,.58,.367,.014,.137,.386,mint,8);
+        cyl(g,s*.556,.664,.367,.014,.092,.263,warmSnow,8);
+      }
+      face(g,0,1.049,.499,.064,amber,9);
+    }else{
+      face(g,0,1.069,.308,.347,oak,24);
+      face(g,0,1.069,.337,.33,gold,24);
+      face(g,0,1.069,.36,.298,warmSnow,24);
+      for(let i=0;i<12;i++){
+        const a=i*tau/12;
+        box(g,.25*Math.sin(a),1.069+.25*Math.cos(a),.386,.017,.053,.011,beam).rotation.z=-a;
+      }
+      rod(g,[0,1.069,.398],[side*.112,1.18,.398],.016,beam,5);
+      rod(g,[0,1.069,.398],[-side*.186,1.178,.398],.014,beam,5);
+      ball(g,0,1.069,.408,.031,.031,.018,gold,7);
+      rod(g,[0,.746,.293],[0,.49,.293],.013,gold);
+      face(g,0,.522,.309,.094,gold);
+      for(const s of [-1,1])cargo(g,s*.43,.398,.332,s===side?.279:.23,s===side?mint:cherry);
+    }
+    K.warmth(parent,X,front+.91,w*.242,1.94,.53);
+    glow(g,0,1.034,.786,2.45,0xff8133,.22);
+    // Guard the glazing independently of the existing house collision circles.
+    const curb=new T.Vector3(X,0,front+.072).applyAxisAngle(new T.Vector3(0,1,0),parent.rotation.y).add(parent.position);
+    solid(curb.x,curb.z,w*.158);
+  }
+  function oldHouse(x,z,yaw,w,d,h,rise,idx,near,shop) {
     const g=group(town,x,0,z);g.rotation.y=yaw;
     const wall=pick([0xc99970,0xc2947a,0xd8c1a8,0xaf7762,0x915c4c,0xb3a2a0]);
     // Single volume with four daylight / evening faces, recessed in framing.
@@ -988,7 +1185,9 @@ function buildVillage(K) {
       shadow(g,0,0,w*.72,d*.68,.48);
       shadow(g,0,d*.47,w*.74,1.44,.65);
       const first=h*.31, arch=idx%2===0;
-      if(idx%4===0||idx%4===3) {
+      if(shop!=null){
+        for(const s of [-1,1])displayCase(g,s,shop,w,first,front);
+      }else if(idx%4===0||idx%4===3) {
         const canopy=group(g,0,first-.25,front+.40);
         box(canopy,0,-.1,0,w*.95,.18,.92,idx%2===0?0x813a38:0x285644).rotation.x=.2;
         box(canopy,0,.02,0,w*.96,.095,.91,snow).rotation.x=.2;
@@ -1012,7 +1211,7 @@ function buildVillage(K) {
         }
         if(j%2===0)glow(g,X,Y+.58,front+.31,1.34,0xff993d,.19);
       }
-      if(idx%3===1){
+      if(idx%3===1&&shop==null){
         const X=w*.22;
         box(g,X,first-.02,front+.30,w*.49,.23,.65,oak);
         box(g,X,first+.065,front+.34,w*.49,.065,.72,snow);
@@ -1033,12 +1232,13 @@ function buildVillage(K) {
     [21.4,12.7,-1.97],[18.1,18.3,-2.38],[13.4,22.6,-2.56],[8,25.3,-2.81],
     [-3.7,32,Math.PI],[3.35,32.5,-Math.PI],
   ];
+  const shopfronts={2:0,3:1,10:2,12:1,14:0,17:1,19:0,23:2};
   houses.forEach(([x,z,yaw],i)=>{
     const north=i<8;
     const low=north&&x>2&&x<17;
     const setback=i%3===0?-.86:.41;
     oldHouse(x+Math.sin(yaw)*setback,z+Math.cos(yaw)*setback,yaw,5.2+random()*1.14,5.5+random()*.7,
-      (low?4.6:5.86)+random()*(low?1.28:3.11),(low?2:2.36)+random()*1.88,i%8,true);
+      (low?4.6:5.86)+random()*(low?1.28:3.11),(low?2:2.36)+random()*1.88,i%8,true,shopfronts[i]);
   });
   for(let i=0;i<19;i++){
     const a=(i-9)*.15, x=Math.sin(a)*39,z=-Math.cos(a)*37;
@@ -1512,12 +1712,14 @@ function buildLife(K) {
   }
 
   function buildSwings() {
-    const base=group(scene,13,0,-14);
-    solid(13,-14,4.1);
-    shadow(base,0,0,4.9,4.9,.36);
-    circle(base,3.9,.24,.109,0x34465d,32);
-    circle(base,3.93,.072,.242,gold,32);
-    circle(base,3.8,.105,.303,0x704340,32);
+    // Keep the whole rotating envelope (including boots) inside the eaves.
+    // The closest facade at rider height is 4.69 m from this axis.
+    const base=group(scene,11.85,0,-13.35);
+    solid(11.85,-13.35,3.29);
+    shadow(base,0,0,4,4,.36);
+    circle(base,3.14,.24,.109,0x34465d,40);
+    circle(base,3.18,.072,.242,gold,40);
+    circle(base,3.09,.105,.303,0x704340,40);
     cyl(base,0,4.77,0,.332,.737,9.07,0x396065,16);
     arc(base,.445,0,8,(p,i,a)=>{
       rod(p,[0,.52,.267],[0,8.72,-.074],.078,i%2?gold:lacquer,5);
@@ -1531,11 +1733,19 @@ function buildLife(K) {
     canopy(top,24,[[.04,1.91],[.753,1.21],[2.7,.23]],[0x305269,0xeaba6b]);
     bulb(top,0,1.93,0,.128,0xffde8c,1.43);
     arc(top,2.62,0,36,(p,i)=>bulb(p,0,0,0,i%3?.057:.096,i%3?0xffeab5:0xff8a46,.58));
-    arc(top,2.45,-.22,12,(p,i)=>{
-      rod(p,[-.22,0,0],[-.23,-3.352,2.23],.022,0xdbcbb5,4);
-      rod(p,[.22,0,0],[.23,-3.352,2.23],.022,0xdbcbb5,4);
-      const seat=group(p,0,-3.48,2.34);
-      seat.rotation.x=-.54;
+    const drop=3.64,spread=1.32,anchor=2.36;
+    const lean=Math.atan2(spread,drop);
+    const spin=Math.sqrt(9.81*Math.tan(lean)/(anchor+spread));
+    arc(top,anchor,-.22,12,(p,i)=>{
+      rod(p,[0,-.025,-1.86],[0,-.025,0],.052,gold,6);
+      for(let j=0;j<4;j++)bulb(p,0,-.078,-.41*j,.041,0xffca73,.43);
+      const seat=group(p,0,-drop,spread);
+      seat.rotation.x=-lean;
+      for(const side of [-1,1]){
+        const a=new T.Vector3(side*.224,.035,0).applyEuler(seat.rotation).add(seat.position);
+        rod(p,[side*.224,0,0],a.toArray(),.018,0xdbcbb5,6);
+        ball(seat,side*.224,.038,0,.048,.055,.048,gold,6);
+      }
       box(seat,0,0,0,.526,.124,.522,lacquer);
       box(seat,-.245,.214,0,.104,.371,.519,i%2?gold:0x4a8a84);
       rod(seat,[.19,.19,-.27],[.19,.19,.27],.035,gold,5);
@@ -1543,10 +1753,16 @@ function buildLife(K) {
         ball(seat,-.069,.357,0,.171,.303,.189,i%2?0x9e3d3b:0x3b4b6d,6);
         ball(seat,-.047,.683,0,.121,.131,.119,0xe8a770,6);
         ball(seat,-.072,.75,0,.126,.107,.125,i%2?claret:gold,6);
-        for(const side of [-.103,.103])rod(seat,[.08,.099,side],[.48,-.29,side],.071,dark,5);
+        for(const side of [-.103,.103]){
+          rod(seat,[.08,.134,side],[.268,.104,side],.074,dark,6);
+          rod(seat,[.268,.104,side],[.39,-.266,side],.061,dark,6);
+          ball(seat,.421,-.281,side,.113,.067,.069,wood,6);
+          rod(seat,[-.074,.43,side*1.85],[.188,.257,side*1.85],.051,i%2?0x9e3d3b:0x3b4b6d,6);
+          ball(seat,.185,.223,side*1.85,.05,.045,.048,dark,6);
+        }
       }
     });
-    return t=>top.rotation.y=t*.53;
+    return t=>top.rotation.y=t*spin;
   }
 
   function buildRink() {
@@ -1793,38 +2009,90 @@ function buildLife(K) {
       });
     }
     // Wide ovals stay inside the ring of shops. Friends walk two abreast.
-    for(let i=0;i<16;i++){
+    for(let i=0;i<14;i++){
       const lane=i%2;
       addPerson({walk:true,cx:0,cz:.32,rx:4.7+lane*1.3,rz:5.62+lane*.95,pace:lane?.146:-.155,
-        phase:(i/16+.028*prng())*TAU,scale:(i===1||i===9)?.69:.92+prng()*.11});
+        phase:(i/14+.028*prng())*TAU,scale:(i===1||i===9)?.69:.92+prng()*.11});
     }
-    for(let i=0;i<10;i++) {
-      addPerson({walk:true,cx:(i%2?1:-1)*3.97,cz:11.92,rx:2.27,rz:5.25,pace:i%2?.218:-.187,phase:i*TAU/10+.11});
+    for(let i=0;i<8;i++) {
+      addPerson({walk:true,cx:(i%2?1:-1)*3.7,cz:11.91,rx:1.9,rz:4.4,pace:i%2?.218:-.187,phase:i*TAU/8+.11});
     }
     for(const [x,z,angle] of [[-9.5,9,1.35],[-10,14,1.75],[-9,19,2.18],[9.5,9,-1.33],[10.1,14,-1.76],[9,19,-2.2],[-6.8,-9.9,.4],[-2.25,-10.5,.12],[2.3,-10.5,-.05],[6.9,-10,-.3],[-16,-9,.94]]) {
       const s=sin(angle),c=cos(angle);
       addPerson({x:x+.45*c+.68*s,z:z-.45*s+.68*c,heading:angle,stall:true,scale:.99,bag:false});
-      addPerson({x:x-.59*c+2.05*s,z:z+.59*s+2.05*c,heading:angle+PI+.22,bag:true});
+      const offset=x===9.5?.35:-.59;
+      addPerson({x:x+offset*c+2.05*s,z:z-offset*s+2.05*c,heading:angle+PI+.22,bag:true});
     }
     for(let i=0;i<9;i++){
       const lane=i%3;
       addPerson({skate:true,cx:12,cz:-3,rx:2.22+lane*.78,rz:2.11+lane*.81,pace:.5+lane*.064,phase:i*TAU/9+.126,
         scale:(i%4===1?.68:.9+prng()*.094),bag:false,coat:[0xa52a36,0x325f68,0xb3753c,0x864966][i%4]});
     }
-    for(const [angle,distance,scale] of [[-1.12,1.08,.70],[.51,1.17,.75],[-2.46,1.16,.70],[2.12,1.5,.96]]){
+    for(const [angle,distance,scale] of [[-1.12,1.1,.70],[.51,1.17,.75],[-2.46,1.16,.70],[2.42,1.51,.96]]){
       addPerson({x:-6+sin(angle)*distance,z:5.5+cos(angle)*distance,heading:angle+PI,
         scale,roast:scale<.82,coat:scale>.82?0x3d5264:scale===.75?0xbb3536:0xb8783a,hatMode:2,bag:false});
     }
-    for(const [x,z,heading] of [[-3.61,2.88,1.63],[-3.53,3.67,1.93],[4.88,1.33,-.93],[6.1,2.73,2.2],[6.81,2.67,-2.83],[-7.21,-3.19,-1.15],[-7.39,-2.11,-1.8]]){
+    for(const [x,z,heading] of [[-3.59,2.28,1.63],[-3.01,3.08,1.93],[4.12,1.12,-.93],[6.41,2.72,2.2],[7.25,2.62,-2.83],[-7.17,-3.19,-1.15],[-7.29,-2.11,-1.8]]){
       addPerson({x,z,heading});
     }
 
     for(const s of [-1,1]){
-      for(let j=0;j<6;j++){
-        addPerson({walk:true,cx:s*13.6,cz:10,rx:1.5,rz:5.3,pace:.16*s,phase:(j+.17)*TAU/6});
+      for(let j=0;j<5;j++){
+        addPerson({walk:true,cx:s*13.23,cz:9.5,rx:1.26,rz:4.16,pace:.16*s,phase:(j+.17)*TAU/5});
       }
-      for(let j=0;j<4;j++){
-        addPerson({walk:true,cx:s*4.5,cz:-6,rx:2.1,rz:1.32,pace:.24*s,phase:(j+.42)*TAU/4});
+      for(let j=0;j<3;j++){
+        addPerson({walk:true,cx:s*4.16,cz:-6.22,rx:1.42,rz:1.28,pace:.24*s,phase:(j+.42)*TAU/3});
+      }
+    }
+    // Keep a displaced walker's position between frames. Their route pulls
+    // them back gently as soon as they've passed a lamp or another guest.
+    const street=visitors.filter(p=>!p.skate&&!p.stall);
+    let lastTime=-1;
+    function separate(p,x,z,r,q=null) {
+      const dx=p.px-x,dz=p.pz-z,d2=dx*dx+dz*dz;
+      if(d2>=r*r)return;
+      const d=Math.sqrt(d2),amount=d?(r-d)/d:0;
+      const ax=d?dx*amount:r,az=dz*amount;
+      const f=!q ? 1 : p.walk===q.walk ? .5 : p.walk ? .74 : .26;
+      p.px+=ax*f;p.pz+=az*f;
+      if(q&&f<1){q.px-=ax*(1-f);q.pz-=az*(1-f);}
+    }
+    function walkTown(t,player){
+      const dt=t-lastTime;
+      const retain=dt<0||dt>.2?0:Math.exp(-dt*1.95);
+      lastTime=t;
+      for(const p of street){
+        const a=p.walk?p.phase+t*p.pace:0;
+        let x=p.walk?p.cx+sin(a)*p.rx:p.x,z=p.walk?p.cz+cos(a)*p.rz:p.z;
+        if(p.walk&&p.cx===0&&x>0&&z>0){
+          // Bend both footpaths around the shopfront side of the globe.
+          const lift=Math.max(0,2.35-Math.hypot(x-3.25,z-3.25))*.58;
+          x+=lift;z+=lift;
+        }
+        p.px=x+(p.px===undefined?0:(p.px-p.tx)*retain);
+        p.pz=z+(p.pz===undefined?0:(p.pz-p.tz)*retain);
+        p.tx=x;p.tz=z;
+      }
+      // Never push a moving visitor through a fixed observer by the fire.
+      for(let pass=0;pass<4;pass++){
+        for(let i=0;i<street.length;i++){
+          const p=street[i];
+          for(let j=i+1;j<street.length;j++){
+            const q=street[j];
+            if(!p.walk&&!q.walk&&!player)continue;
+            separate(p,q.px,q.pz,.4*(p.scale+q.scale),q);
+          }
+        }
+        for(const p of street){
+          if(!p.walk&&!player)continue;
+          for(const obstacle of K.footprints){
+            const x=obstacle[0],z=obstacle[1],r=obstacle[2];
+            if(Math.abs(p.px-x)>r+.41||Math.abs(p.pz-z)>r+.41)continue;
+            const hearth=x===-6&&z===5.5;
+            separate(p,x,z,hearth?(p.walk?1.88:1.1):r+.38);
+          }
+          if(player)separate(p,player.x,player.z,.93);
+        }
       }
     }
     const temple=new T.Vector3();
@@ -1847,34 +2115,15 @@ function buildLife(K) {
     let greetingTime=-16,greeter=-1,sequence=0;
     return (t,player,entered,camera)=>{
       for(const slot of slots)slot.count=0;
+      walkTown(t,entered?player:null);
       for(let i=0;i<visitors.length;i++){
         const p=visitors[i],mobile=p.walk||p.skate;
         const a=p.phase+(mobile?t*p.pace:0);
-        let x=mobile?p.cx+sin(a)*p.rx:p.x,z=mobile?p.cz+cos(a)*p.rz:p.z;
-        if(p.walk){
-          if(x>1.75 && x<4.75 && z>1.75 && z<5.05){
-            const dx=x-3.25,dz=z-3.25,r=Math.max(.025,Math.hypot(dx,dz));
-            if(r<1.47){
-              // Walk along the outside of the globe, never through its plinth.
-              x+=(1.47-r)*.735;z+=(1.47-r)*.844;
-            }
-          }
-          if(x<-3.4&&z>2.82&&z<8.18){
-            const dx=x+6,dz=z-5.5,r=Math.max(.03,Math.hypot(dx,dz));
-            if(r<2.14){
-              x+=dx*(2.14/r-1);z+=dz*(2.14/r-1);
-            }
-          }
-        }
+        const x=p.skate?p.cx+sin(a)*p.rx:p.stall?p.x:p.px;
+        const z=p.skate?p.cz+cos(a)*p.rz:p.stall?p.z:p.pz;
         const heading=mobile?Math.atan2(p.rx*cos(a)*p.pace,-p.rz*sin(a)*p.pace):p.heading;
         const pulse=p.phase*3+t*(p.skate?2.3:5.2);
         const step=mobile?sin(pulse):0;
-        const nearest=entered&&player?Math.hypot(x-player.x,z-player.z):100;
-        if((p.walk||!p.stall&&!p.skate)&&nearest<.97){
-          const pushX=x-player.x,pushZ=z-player.z,amount=(.97-nearest)/Math.max(.03,nearest);
-          x+=pushX*amount;
-          z+=pushZ*amount;
-        }
         const scale=p.scale,h=p.skate?.128:p.stall?.068:0;
         let gaze=0;
         if(entered && !p.skate && !p.roast && !p.stall && player) {
@@ -2392,6 +2641,30 @@ function buildAtelier(K) {
   // The cabinet has a glazed red shell with turned brass mouldings and a snow-lit cupola.
   const machine = hinge(scene, 3.25, 0, 3.25);
   machine.name = 'Atelier · Christmas Post';
+  const emerald=material(0x065041,{roughness:.26,metalness:.44,emissive:0x010e0a});
+  const garnet=material(0xdd1025,{roughness:.12,metalness:.26,emissive:0x4e0206});
+  const vermeil=material(0xffc05f,{roughness:.24,metalness:.55,emissive:0x4f2608});
+  const ivory=material(0xffefce,{roughness:.18,metalness:.26,emissive:0x412b1c});
+  function wreathSpray(p,x,y,z,angle,k=1){
+    const f=group(p,x,y,z);f.rotation.z=angle;f.scale.setScalar(k);
+    for(const side of [-1,1]){
+      const leaf=ball(f,.021*side,.026,0,.016,.039,.008,emerald,7);
+      leaf.rotation.z=-side*.73;
+      rod(f,[.007*side,.009,.006],[.039*side,.047,.006],.0022,vermeil,4);
+      ball(f,.013*side,-.006,.006,.012,.013,.012,garnet,7);
+    }
+    ball(f,0,.01,.013,.012,.012,.012,garnet,7);
+  }
+  function crystal(p,x,y,z,size,finish=ivory){
+    const center=group(p,x,y,z);
+    center.scale.setScalar(size);
+    for(let n=0;n<6;n++){
+      const twig=group(center);
+      twig.rotation.z=n*TAU/6;
+      rod(twig,[0,0,0],[0,1,0],.056,finish,5);
+      for(const s of [-1,1])rod(twig,[0,.54,0],[s*.243,.793,-.036],.052,finish,4);
+    }
+  }
   solid(3.25, 3.25, .85);
   shadow(scene, 3.25, 3.25, 1.05, .95, .78);
   spinShape(machine, [[.001, .017], [.71, .017], [.79, .047], [.81, .097], [.793, .136],
@@ -2426,7 +2699,20 @@ function buildAtelier(K) {
       leaf.rotation.z = .28;
     }
     const sign = group(panel, 0, .558, .008);
-    starburst(sign, .094, .054, .022, gold);
+    for(const side of [-1,1]){
+      const curls=group(panel,0,.551,.008);
+      curls.rotation.z=side<0?Math.PI:0;
+      for(const d of [-1,1]){
+        const curl=[[.012,.194],[.076,.138],[.139,.107],[.154,.043],[.122,.027],[.106,.056],[.125,.065]];
+        line(curls,curl.map(([x,y])=>[x*d,y,-.69*x*x]),.0043,vermeil,19,4);
+        ball(curls,d*.124,.063,-.009,.009,.009,.009,vermeil,6);
+        const leaf=ball(curls,d*.088,.155,-.005,.011,.032,.006,vermeil,6);
+        leaf.rotation.z=d*1.02;
+      }
+      wreathSpray(curls,0,.146,.004,Math.PI,.69);
+    }
+    starburst(sign, .093, .066, .022, vermeil);
+    ball(sign,0,0,.021,.017,.017,.012,candle,7);
   }
   const face = group(machine, 0, 0, .686);
   box(face, 0, .54, 0, .408, .674, .055, oxide);
@@ -2439,6 +2725,20 @@ function buildAtelier(K) {
   faceWheel(face, .672, .076, .163, .017, oxide, 40);
   faceWheel(face, .672, .089, .15, .018, brass, 40);
   faceWheel(face, .672, .101, .126, .01, bronze, 40);
+  for(const [r,z,w] of [[.188,.069,.0055],[.157,.099,.003],[.119,.109,.003]]){
+    mesh(face,new T.TorusGeometry(r,w,5,56),vermeil,0,.672,z);
+  }
+  for(let i=0;i<48;i++){
+    const a=i*TAU/48;
+    ball(face,.175*sin(a),.672+.175*cos(a),.072,.0058,.0058,.005,ivory,5);
+  }
+  for(const s of [-1,1]){
+    for(const [y,angle] of [[.828,s*.66],[.50,s*2.34]]){
+      wreathSpray(face,s*.155,y,.042,angle,.71);
+    }
+    line(face,[[s*.154,.249,.042],[s*.155,.324,.042],[s*.14,.397,.042],[s*.086,.455,.042],[s*.042,.468,.042]],.0039,vermeil,14,5);
+    ball(face,s*.159,.376,.043,.008,.017,.006,vermeil,7).rotation.z=-s*.4;
+  }
   for(let i=0;i<24;i++){
     const a=i*TAU/24;
     const mark=box(face, .14*sin(a), .672+.14*cos(a), .101, .006, i%3?.011:.018, .006, oxide);
@@ -2448,16 +2748,26 @@ function buildAtelier(K) {
   faceWheel(handle, 0, 0, .11, .038, bronze);
   faceWheel(handle, 0, .024, .101, .017, oxide);
   mesh(handle,new T.TorusGeometry(.081,.006,6,32),brass,0,0,.038);
+  for(let i=0;i<16;i++){
+    const a=i*TAU/16;
+    const petal=ball(handle,.064*sin(a),.064*cos(a),.034,.005,.013,.005,vermeil,6);
+    petal.rotation.z=-a+.2;
+  }
   const winding = group(handle,0,0,.047);
   for(const sign of [-1,1]){
     ball(winding, sign * .155, 0, .013, .038, .034, .034, gold, 12);
     rod(winding,[sign*.014,0,0],[sign*.155,0,.012],.032,brass,12);
     rod(winding,[sign*.133,0,.015],[sign*.160,0,.014],.037,bronze,12);
     rod(winding,[sign*.064,.017,.021],[sign*.152,.017,.036],.004,candle,5);
+    for(const x of [.064,.116,.134,.16]){
+      const r=x<.13?.033:.037;
+      mesh(winding,new T.TorusGeometry(r,.0038,5,16),vermeil,sign*x,0,x*.08).rotation.y=Math.PI/2;
+    }
   }
   faceWheel(winding, 0, .028, .052, .04, gold);
   faceWheel(winding, 0, .05, .041, .012, brass);
-  ball(winding, 0, 0, .065, .029, .029, .019, lacquer, 14);
+  ball(winding, 0, 0, .065, .029, .029, .019, garnet, 18);
+  starburst(group(winding,0,0,.084),.019,.012,.004,vermeil);
   const coal = material(0x150e19, { roughness: .79 });
   function arch(y, size, depth, finish) {
     const s = new T.Shape();
@@ -2470,12 +2780,14 @@ function buildAtelier(K) {
   }
   arch(.232,.139,.034,brass);
   arch(.244,.125,.037,coal);
-  box(face, 0, .235,.103,.289,.022,.181, bronze);
-  box(face, 0, .246,.19,.295,.022,.024, brass);
+  box(face, 0, .235,.118,.289,.022,.196, bronze);
+  box(face, 0, .243,.215,.295,.014,.024, brass);
+  box(face,0,.244,.141,.242,.005,.121,emerald);
   for(const x of [-.136,.136]) {
-    rod(face, [x,.23,.034],[x,.23,.195],.011,brass);
-    ball(face, x,.25,.181,.016,.019,.016,gold,8);
+    rod(face, [x,.235,.034],[x,.235,.215],.012,brass);
+    ball(face, x,.25,.214,.016,.019,.016,vermeil,8);
   }
+  for(let i=-7;i<=7;i++)ball(face,i*.017,.242,.227,.004,.004,.004,ivory,5);
   for(let i=0;i<50;i++){
     const angle=TAU*i/50;
     ball(machine, ...circle(angle,.965,.774), .009,.009,.009, brass, 5);
@@ -2545,6 +2857,11 @@ function buildAtelier(K) {
       box(house,w*.44*s,h*.5,d*.5+.002,.01,h,.009,townWood);
       box(house,w*.25*s,h*.50,d*.5+.006,w*.18,h*.34,.008,warmWindow);
       box(house,w*.25*s,h*.50,d*.5+.011,.003,h*.34,.004,townWood);
+      box(house,w*.25*s,h*.51,d*.5+.011,w*.18,.003,.004,townWood);
+      glow(house,w*.25*s,h*.52,d*.5+.016,.137,0xff972a,.39);
+      const lights=group(house,w*.249*s,h+peak*.49,d*.5+.015);
+      lights.rotation.z=-s*Math.atan2(peak,w*.5);
+      for(let j=-2;j<3;j++)bulb(lights,j*w*.072,.002,0,.0038,0xffdc92,.038);
       box(house,w*.50*s,h*.53,0,.009,h*.38,d*.27,warmWindow);
     }
     box(house,0,h*.23,d*.5+.004,w*.16,h*.46,.012,oxblood);
@@ -2558,7 +2875,9 @@ function buildAtelier(K) {
       rod(house,[0,h+.113,.070],[-.013,h+.136,.070],.003,townWood);
       const spire = cyl(house,0,h+.307,0,.005,.096,.22,slate,4);
       spire.rotation.y=Math.PI/4;
-      bulb(house,0,h+.427,0,.015,0xffe1a8,.092);
+      bulb(house,0,h+.427,0,.015,0xffe1a8,.16);
+      starburst(group(house,0,h+.427,0),.044,.024,.009,candle);
+      for(const s of [-1,1])box(house,.05*s,h+.108,.054,.005,.16,.005,townWood);
       for(const x of [-.033,.033])box(house,x,h+.047,.055,.009,.048,.006,warmWindow);
     }else{
       box(house,-w*.31,h+peak*.54,-d*.23,.028,.12,.029,townWood);
@@ -2592,6 +2911,19 @@ function buildAtelier(K) {
     littleFir(x,z,range(.12,.28)+(z<-.15?.21:0));
   }
   for (const [x,z,h] of [[-.205,.203,.18],[.238,.21,.20],[-.15,-.25,.33],[.137,-.241,.37],[.005,.136,.26]])littleFir(x,z,h);
+  for(let i=0;i<28;i++){
+    const f=i/28;
+    const [x,y,z]=circle(3*TAU*f,.048+.194*f,.079-.053*f);
+    bulb(town,x+.005,y,z+.136,.0042,i%3===1?0xff5728:0xffd277,.029);
+  }
+  const tiny=group(town,-.044,0,.377);
+  ball(tiny,0,.028,0,.031,.031,.031,townsnow,9);
+  ball(tiny,0,.073,0,.023,.024,.023,townsnow,9);
+  cyl(tiny,0,.056,0,.025,.025,.011,garnet,9);
+  cyl(tiny,0,.091,0,.029,.029,.003,slate,11);
+  cyl(tiny,0,.101,0,.015,.016,.019,slate,11);
+  for(const x of [-.008,.008])ball(tiny,x,.078,.021,.002,.002,.002,coal,6);
+  ball(tiny,0,.072,.023,.004,.004,.009,0xf59e20,6);
   for (let i=0; i<23; i++) {
     const [x,,z]=circle(i*TAU/23,.015,.626);
     const bank=ball(town,x,.009,z,range(.027,.082),range(.012,.027),range(.033,.071),townsnow,7);
@@ -2652,11 +2984,35 @@ function buildAtelier(K) {
     const [x,y,z]=circle(a,2.126,.694);
     ball(machine,x,y,z,.014,.014,.014,brass,6);
     bulb(machine,x*.93,y-.029,z*.93,.018,0xffd68e,.10);
+    const wire=[];
+    for(let k=0;k<=8;k++){
+      const f=k/8,angle=a+TAU*f/12;
+      wire.push(circle(angle,2.12-.061*sin(f*Math.PI),.68));
+    }
+    line(machine,wire,.004,vermeil,10,4);
+    const jewel=group(machine,...circle(a+TAU/24,2.049,.68));
+    jewel.rotation.y=a+TAU/24;
+    ball(jewel,0,-.01,0,.014,.026,.014,vermeil,8);
+    ball(jewel,0,-.031,0,.01,.017,.01,garnet,7);
+    const brooch=group(machine,...circle(a+TAU/24,2.277,.606));
+    brooch.rotation.order='YXZ';brooch.rotation.y=a+TAU/24;brooch.rotation.x=-1.017;
+    crystal(brooch,0,0,.006,.054,vermeil);
+    ball(brooch,0,0,.012,.011,.011,.011,candle,7);
   }
   cyl(machine,0,2.423,0,.157,.189,.04,bronze,40);
   loop(machine,2.442,.157,.009,brass,40);
   ball(machine,0,2.469,0,.112,.069,.112,brass,18);
   ball(machine,0,2.537,0,.043,.031,.043,gold,13);
+  const finial=group(machine,0,2.625,0);
+  mesh(finial,new T.TorusGeometry(.108,.008,6,36),vermeil);
+  starburst(finial,.108,.073,.023,vermeil);
+  ball(finial,0,0,.023,.02,.02,.02,candle,8);
+  glow(finial,0,0,.03,.28,0xffbd69,.53);
+  for(let i=0;i<60;i++){
+    const a=TAU*i/60;
+    ball(machine,...circle(a,2.168,.716),.012,.012,.012,i%5?ivory:emerald,6);
+    ball(machine,...circle(a,1.009,.774),.013,.013,.013,i%5?vermeil:emerald,6);
+  }
 
   // Fresnel edges and narrow, curved streaks keep the glass clear from every camera angle.
   const glass = new T.ShaderMaterial({
@@ -2706,7 +3062,11 @@ function buildAtelier(K) {
         float line = pow(light,65.)*.20;
         float warm = pow(max(dot(r,normalize(vec3(.90,-.19,-.11))),0.),48.);
         vec3 c=mix(vec3(.79,.92,1.35),vec3(1.8,.83,.31),clamp(glint+warm+.3*sheen,0.,1.));
-        gl_FragColor=vec4(c,.031+.58*rim+.69*ribbon*tall+line+.43*warm+.56*glint+sheen);
+        float arcs = y - .91 + .135*n.x*n.x;
+        float crown = exp(-pow(abs(arcs)*95.,2.))*.21 + exp(-pow(abs(arcs-.026)*126.,2.))*.12;
+        float frost = pow(1.-clamp(dot(v,n),0.,1.),4.);
+        c+=vec3(.32,.42,.56)*frost+vec3(.8,.75,.54)*crown;
+        gl_FragColor=vec4(c,.022+.79*rim+.84*ribbon*tall+line+.46*warm+.61*glint+sheen+crown);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -2736,15 +3096,50 @@ function buildAtelier(K) {
   dust.userData.skipBatch=true;dust.frustumCulled=false;dust.renderOrder=1;
   town.add(dust);
   const shell=hinge(face,0,.32,.087);
+  function capsuleCenter(outVector3){
+    return shell.localToWorld(outVector3.set(0,0,0));
+  }
   const lid=hinge(shell);
-  mesh(lid,new T.SphereGeometry(.097,24,12,0,TAU,0,Math.PI/2),pearl);
-  loop(lid,0,.096,.003,gold,28,5);
+  mesh(lid,new T.SphereGeometry(.103,42,18,0,TAU,0,Math.PI/2),ivory);
+  loop(lid,.006,.103,.003,vermeil,44,6);
   cyl(lid,0,.002,0,.091,.091,.004,oxide,24);
-  mesh(shell,new T.SphereGeometry(.097,24,12,0,TAU,Math.PI/2,Math.PI/2),lacquer);
-  loop(shell,0,.097,.004,brass,28,5);
+  mesh(shell,new T.SphereGeometry(.103,42,18,0,TAU,Math.PI/2,Math.PI/2),garnet);
+  loop(shell,-.004,.102,.003,brass,44,5);
+  loop(shell,.001,.103,.003,emerald,44,5);
   cyl(shell,0,-.01,0,.091,.091,.004,filigree,24);
-  const seal=group(shell,0,0,.097);
-  starburst(seal,.030,.018,.009,brass);
+  // Gilded ribbing and scalloped enamel run over both halves independently.
+  const sphereAt=(angle,latitude)=>circle(angle,.104*sin(latitude),.104*cos(latitude));
+  for(const s of [-1,1]){
+    const half=s>0?lid:shell;
+    const r=s>0?.046:.033;
+    loop(half,s*Math.sqrt(.103*.103-r*r),r,.0025,vermeil,30,5);
+    for(let i=0;i<10;i++){
+      const a=TAU*i/10;
+      const stroke=[];
+      for(let j=0;j<=8;j++){
+        const t=j/8;
+        stroke.push(sphereAt(a+TAU*(t-.5)/10,s*(.195+.19*sin(Math.PI*t))));
+      }
+      line(half,stroke,.0023,vermeil,11,4);
+      line(half,[.085,.29,.55,.86,s>0?1.12:1.24].map(y=>sphereAt(a+TAU*.05,s*y)),.0019,vermeil,9,4);
+      ball(half,...sphereAt(a+.05*TAU,.184*s),.005,.005,.005,s>0?garnet:ivory,7);
+      const flake=group(half,...sphereAt(a,.642*s));
+      flake.rotation.order='YXZ';flake.rotation.y=a;flake.rotation.x=-.642*s;
+      if(s>0)crystal(flake,0,0,.001,.016,emerald);
+      else starburst(flake,.015,.011,.004,vermeil);
+    }
+  }
+  ball(lid,0,.102,0,.025,.007,.025,vermeil,12);
+  ball(lid,0,.106,0,.014,.008,.014,garnet,12);
+  const seal=group(shell,0,0,.103);
+  faceWheel(seal,0,.001,.029,.008,vermeil,28);
+  faceWheel(seal,0,.006,.024,.006,emerald,28);
+  starburst(group(seal,0,0,.011),.022,.017,.005,ivoryLight);
+  ball(seal,0,0,.015,.006,.006,.005,garnet,8);
+  glow(seal,0,.003,.022,.123,0xffb851,.44);
+  const beacon=hinge(lid,...sphereAt(-.532,.55));
+  starburst(beacon,.019,.011,.0027,candle);
+  glow(beacon,0,0,.004,.071,0xffdc91,.63);
   const surprise=hinge(shell);
   const glitter=[];
   for(let i=0;i<9;i++){
@@ -2785,7 +3180,9 @@ function buildAtelier(K) {
       const reveal=1-pow(1-drop,3);
       shell.scale.setScalar(.06+.94*reveal);
       shell.position.z=.065+.106*reveal;
-      shell.position.y=.345+.134*pow(1-drop,2)+.057*Math.abs(sin(drop*2*Math.PI))*(1-drop);
+      shell.position.y=.349+.134*pow(1-drop,2)+.057*Math.abs(sin(drop*2*Math.PI))*(1-drop);
+      beacon.scale.setScalar(.17+.91*pow(.5+.5*cos(time*3.67),3));
+      beacon.rotation.z=.25*sin(time*2);
       shell.rotation.x=(reveal-1)*1.98;
       shell.rotation.z=(reveal-1)*-.28;
       const elapsed=openedAt===null?0:min(1,max(0,(performance.now()-openedAt)/430));
@@ -2811,7 +3208,7 @@ function buildAtelier(K) {
       }
     }
   }
-  return {machine,tree,update,viewBounds,split};
+  return {machine,tree,update,viewBounds,split,capsuleCenter};
 }
 
 
@@ -3004,8 +3401,8 @@ function createRadiance(K) {
     }
   }
   lamp(-12,6.342,-2,2.38,.42,.88);
-  haloRing(13,9.13,-14,2.695,18,2.04,.19);
-  lamp(13,11.06,-14,3.52,.38,.84);
+  haloRing(11.85,9.13,-13.35,2.695,18,2.04,.19);
+  lamp(11.85,11.06,-13.35,3.52,.38,.84);
   for(let i=0;i<5;i++)lamp(12+5*sin(i*tau/5),2.43,-3+5*cos(i*tau/5),3.46,.44,.24,.229);
   for(const s of [-1,1]){
     for(const [x,y,z] of [[6.38,3.85,18],[6.35,3.66,11.65],[s<0?7.72:6,3.75,6.7],[5.1,3.52,-6.6]])
@@ -3097,7 +3494,9 @@ const walks={
   cocoa:{name:'热巧小屋',action:'续一杯热巧',spot:[-9.5,9,4.53],view:[-5.8,9.6,-1.57,.025],bounds:[1.55,3,1.66]},
   carousel:{name:'旋转木马',action:'摇响木马铃',spot:[-12,-2,7.4],view:[-6.9,2.5,-.83,.12],bounds:[4.12,5,4.12]},
   ice:{name:'冰场',action:'点亮冰场',spot:[12,-3,7.8],view:[6.6,1.9,.84,.067],bounds:[5.18,1.28,5.18]},
-  swing:{name:'高空飞椅',action:'仰望飞椅',spot:[13,-14,8.3],view:[10.9,-8.71,.37,.51],bounds:[4,10,4]},
+  swing:{name:'高空飞椅',action:'仰望飞椅',spot:[11.85,-13.35,8.3],view:[9.66,-8.8,.449,.51],bounds:[3.5,10,3.5]},
+  toys:{name:'玩具橱窗',view:[-7.96,-15.34,-.19,-.145]},
+  cake:{name:'甜点橱窗',view:[-2.9,-16.91,-.09,-.145]},
   tree:{name:'圣诞树',action:'许一个愿',spot:[0,0,6.2],view:[-.85,5.65,.13,.49],bounds:[2.6,12.8,2.6]},
   gate:{name:'集市入口',view:[0,13,.052,.207]}
 };
@@ -3599,6 +3998,7 @@ function startWorld(T,canvas,hooks){
     if(paths.mode==='machine'){origin.add(kit.machine);reset();}
     paths.enter(id);event='';draw();
   }
+  const center=new T.Vector3();
   function draw(){
     const a=width/height,mode=paths.mode,now=performance.now(),elapsed=(now-eventTime)/1000;
     if(startRoll)roll=clamp((now-startRoll)/(calm?1:1590),0,1);
@@ -3611,8 +4011,9 @@ function startWorld(T,canvas,hooks){
       const ease=calm?1:1-Math.exp(-dt*7);
       close=lerp(close,inspect?1:0,ease);
       if(startRoll){orbit=lerp(orbit,0,ease);tilt=lerp(tilt,0,ease);}
-      const distance=lerp(lerp(Math.max(5.58,2.82/a),Math.max(2.87,1.87/a),close),Math.max(2.29,1.09/a),drop);
-      const aim=lerp(lerp(1.10,1.735,close),.47,drop);
+      const fit=a<.94?Math.max(6.31,3.02/a):5.79;
+      const distance=lerp(lerp(fit,Math.max(2.87,1.87/a),close),Math.max(2.14,.88/a),drop);
+      const aim=lerp(lerp(1.10,1.735,close),.395,drop);
       const angle=orbit+(calm?0:.022*Math.sin(.65*t))*(1-drop);
       camera.fov=39;camera.position.set(3.25+distance*Math.sin(angle),aim+distance*(tilt+.083+.12*drop),3.25+distance*Math.cos(angle));
       camera.lookAt(3.25,aim,3.25+drop*.72);
@@ -3629,6 +4030,12 @@ function startWorld(T,canvas,hooks){
     kit.update(t,roll,mode==='machine');
     if(mode!=='machine'){radiance(t);moments(event,elapsed,light);weather(t,light*.25);camera.updateMatrixWorld();life(t,player,mode==='market'&&paths.walking,camera);}
     renderer.render(mode==='machine'?vignette:scene,camera);
+    if(mode==='machine'&&roll>=.94&&hooks.capsule){
+      kit.capsuleCenter(center);
+      const diameter=Math.max(56,height*.123*camera.projectionMatrix.elements[5]/camera.position.distanceTo(center));
+      center.project(camera);
+      hooks.capsule((1+center.x)*width*.5,(1-center.y)*height*.5,diameter);
+    }
     if(mode==='market'&&paths.walking&&!skipDrink)cocoa?.(t,a,speed,sip,roast);
   }
   let frames=0,lastChange=0;
@@ -3673,10 +4080,6 @@ const startup = [
 const starter = startup.map(([kind,message],index)=>({
   id:'town-'+index, kind, message, sender:'雪夜邮局', visibility:'public',
 }));
-starter.push({
-  id:'town-9',kind:'photo',message:'这是今晚的广场。灯还亮着，雪也还没停。',
-  sender:'雪夜邮局',visibility:'public',photo:marketPhoto,
-});
 
 function createPost(){
   const year=365*86400000, remote=/^[0-9a-f]{40}$/, local=/^local-[0-9a-f]{32}$/;
@@ -3728,6 +4131,7 @@ function createPost(){
     }
     const expired=[],gifts=[],now=Date.now();
     for(const g of memory.values()){
+      if(g.id==='town-9')continue;
       if(g.expires>now)gifts.push(g);
       else expired.push(g.id);
     }
@@ -3792,10 +4196,26 @@ function createPost(){
     return data;
   }
   const newId=()=>'local-'+Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+  const publicPage='https://weiii11.github.io/snow-night-post/';
+  const kinds=['tree','snowman','star','photo'];
+  function encodeParcel(g){
+    if(g.kind==='photo'&&g.photo!==marketPhoto)return null;
+    const data=[kinds.indexOf(g.kind),g.expires,g.id.slice(6),g.sender,g.message];
+    const raw=new TextEncoder().encode(JSON.stringify(data));
+    return publicPage+'#gift='+btoa(String.fromCharCode(...raw)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  }
+  function decodeParcel(code){
+    if(!/^[\w-]{8,2100}$/.test(code))throw Error('礼物链接不完整，请朋友再发一次。');
+    const bytes=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+    const [i,expires,h,sender,message]=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    if(!Number.isInteger(i)||!kinds[i]||!local.test('local-'+h)||typeof sender!=='string'||typeof message!=='string')throw Error('礼物链接无效。');
+    return {kind:kinds[i],visibility:'friend',expires,id:'local-'+h,sender,message,photo:i===3?marketPhoto:undefined};
+  }
   async function delivery(){
     const id=new URLSearchParams(location.search).get('gift');
     try{
-      const g=JSON.parse(document.getElementById('parcel')?.textContent||'null');
+      const fragment=location.hash||'';
+      const g=fragment.startsWith('#gift=')?decodeParcel(fragment.slice(6).split('&')[0]):JSON.parse(document.getElementById('parcel')?.textContent||'null');
       if(g){
         if(g.visibility!=='friend'||!Number.isFinite(g.expires)||g.expires<=Date.now())throw Error('这颗扭蛋已经过期，或文件有误。');
         post.friend={...content(g),id:local.test(g.id)?g.id:newId(),expires:Math.min(g.expires,Date.now()+year)};
@@ -3856,7 +4276,9 @@ function createPost(){
     return save(gift);
   }
   function share(gift){
-    if(!post.online||gift?.visibility!=='friend'||!remote.test(gift.id)||gift.expires<=Date.now())return null;
+    if(gift?.visibility!=='friend'||gift.expires<=Date.now())return null;
+    if(local.test(gift.id))return encodeParcel(gift);
+    if(!post.online||!remote.test(gift.id))return null;
     return location.origin+'/3d?gift='+gift.id;
   }
   async function start(email){
@@ -4299,15 +4721,15 @@ const letterPress = (() => {
       c.beginPath();c.rect(31,31,w-62,h-62);c.clip();
       const sw=image.naturalWidth,sh=image.naturalHeight;
       const scale=Math.max((w-62)/sw,(h-62)/sh);
-      const fitted=Math.min((w-62)/sw,(h-62)/sh);
-      if(scale/fitted>1.47){
-        c.filter='blur(34px)';
-        c.drawImage(image,(w-sw*scale*1.13)/2,(h-sh*scale*1.13)/2,sw*scale*1.13,sh*scale*1.13);
-        c.filter='none';rect(31,31,w-62,h-62,'#1220357f');
-        c.drawImage(image,(w-sw*fitted)/2,31+(h-62-sh*fitted)*.24,sw*fitted,sh*fitted);
-      }else{
-        c.drawImage(image,(w-sw*scale)/2,31+(h-62-sh*scale)*.34,sw*scale,sh*scale);
-      }
+      // Keep landscape photos intact and blend their bottom edge into the ink.
+      if(sw/sh>(w-62)/(h-62)){
+        const photoHeight=(w-62)*sh/sw;
+        rect(31,31,w-62,h-62,'#192339');
+        c.drawImage(image,31,31,w-62,photoHeight);
+        const fade=c.createLinearGradient(0,31+photoHeight*.71,0,31+photoHeight);
+        fade.addColorStop(0,'#19233900');fade.addColorStop(1,'#192339');
+        rect(31,31,w-62,h-62,fade);
+      }else c.drawImage(image,(w-sw*scale)/2,31+(h-62-sh*scale)*.29,sw*scale,sh*scale);
       top=h-block-165;
       const veil=c.createLinearGradient(0,Math.max(35,top-201),0,h);
       veil.addColorStop(0,'#0f182300');veil.addColorStop(.32,'#101725a8');veil.addColorStop(1,'#111628eb');
@@ -4381,12 +4803,10 @@ function letterIcon(kind) {
 }
 
 
-// Capture the unmodified page before any guest data or DOM changes exist.
-const originalPage='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
 const $=id=>document.getElementById(id), on=(id,fn)=>$(id).addEventListener('click',fn);
 const visible=(id,b)=>$(id).hidden=!b,write=(id,s)=>$(id).textContent=s;
 const post=createPost(), sound=winterSounds(), touch=matchMedia('(pointer:coarse)').matches;
-let world,mode='arrival',state='ready',focus='',inspecting=false,first=true,delivered=false,rollGift=null;
+let world,mode='arrival',state='ready',focus='',inspecting=false,delivered=false,rollGift=null;
 let current=null,art=null,shot='',photo=marketPhoto,prepared=null,record=null,backTo='',dialog='',token=0;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let timer,words,hint;
@@ -4451,8 +4871,9 @@ function go(id){
 function machineUI(which){
   state=which;
   const dedicated=post.friend&&!delivered;
+  document.body.toggleAttribute('data-gift',!!dedicated&&which==='ready');
   visible('dedication',!!dedicated&&which==='ready');
-  if(dedicated)write('dedication',(post.friend.sender||'一位朋友')+' 送给你的圣诞祝福');
+  if(dedicated)write('dedication',(post.friend.sender||'一位朋友')+'送给你的圣诞祝福');
   visible('inspect',which==='ready');visible('turn',which==='ready');
   visible('rolling',which==='rolling');visible('unseal',which==='dropped');
   $('box').disabled=which==='rolling'||which==='opening';
@@ -4483,8 +4904,13 @@ function stick(s){
   $('stick').firstElementChild.style.translate=s.u*36+'px '+s.v*36+'px';
 }
 function inspection(v){inspecting=v;write('inspect',v?'退后看全景':'靠近看小镇');}
+function capsule(x,y,d){
+  if(state!=='rolling'&&state!=='dropped')return;
+  const hit=$('unseal');
+  hit.style.setProperty('--ball-y',y+'px');
+  Object.assign(hit.style,{left:x+'px',top:y+'px',width:d+'px',height:d+'px'});
+}
 function press(x,y){
-  if(state==='dropped'){unseal();return;}
   if(state!=='ready')return;
   if(inspecting||y>-.08)world.inspect();else turn();
 }
@@ -4518,11 +4944,10 @@ async function turn(){
   try{
     let draw;
     if(!delivered&&post.friend)draw=post.friend;
-    else if(first)draw=starter.find(g=>g.kind==='photo');
     else draw=post.draw(rollGift?.id);
     const [gift]=await Promise.all([draw,wait(1640)]);
     if(now!==token)return;
-    rollGift=gift;machineUI('dropped');
+    rollGift=gift;world.draw();machineUI('dropped');
   }catch(error){
     if(now!==token)return;
     world.reset();machineUI('ready');note(error.message);
@@ -4535,7 +4960,7 @@ async function unseal(){
   try{
     const [image]=await Promise.all([drawLetter(gift),wait(650)]);
     if(now!==token)return;
-    first=false;delivered=true;
+    delivered=true;
     seeGift(gift,image);
     world.reset();machineUI('ready');
     try{await post.save(gift);}catch(error){note(error.message);}
@@ -4550,7 +4975,7 @@ function seeGift(gift,image,fromBox=false){
   write('from',gift.visibility==='friend'?sender+'送给你的圣诞祝福':gift.visibility==='private'?'写给自己的圣诞祝福':sender+'的来信');
   const text=document.createElement('span');text.className='sr-only';text.textContent=gift.message;
   $('postcard').replaceChildren(image,text);
-  visible('forward',gift.visibility==='friend');write('forward',post.share(gift)?'复制朋友链接':'转送朋友');
+  visible('forward',gift.visibility==='friend');write('forward','转送朋友');
   backTo=fromBox?'box':'';overlay('gift');
 }
 function download(url,name){
@@ -4562,20 +4987,23 @@ function downloadBlob(blob,name){
   const url=URL.createObjectURL(blob);download(url,name);setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 on('download',()=>art.toBlob(blob=>downloadBlob(blob,'雪夜邮局·圣诞祝福.png'),'image/png'));
-function packageGift(gift){
-  const clean={id:gift.id,expires:gift.expires,visibility:'friend',message:gift.message,sender:gift.sender,kind:gift.kind};
-  if(gift.kind==='photo')clean.photo=gift.photo;
-  const data=JSON.stringify(clean).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
-  const html=originalPage.replace(/(<script id="parcel" type="application\/json">)[\s\S]*?(<\/script>)/,(_,start,end)=>start+data+end);
-  downloadBlob(new Blob([html],{type:'text/html;charset=utf-8'}),'给你的圣诞祝福.html');
+let fileToShare=null;
+async function copyLink(){
+  $('url').select();
+  try{await navigator.clipboard.writeText($('url').value);note('链接已复制，发给朋友就能拆开。');}
+  catch{if(document.execCommand?.('copy'))note('链接已复制。');else note('请长按链接，选择复制。');}
 }
-async function shareGift(gift){
-  const url=post.share(gift);
-  if(!url){packageGift(gift);return;}
-  try{await navigator.clipboard.writeText(url);note('已复制朋友链接。');}
-  catch{record=gift;finished(gift);$('url').select();note('选中链接后即可复制。');}
-}
-on('forward',()=>shareGift(current));on('share',()=>shareGift(record));
+on('forward',()=>finished(current));on('copy-link',copyLink);
+on('share',async()=>{
+  const url=post.share(record);
+  const data=url?{title:'送给你的圣诞祝福',url}:{files:[fileToShare]};
+  if(navigator.share&&(url||fileToShare)&&(!navigator.canShare||navigator.canShare(data))){
+    try{await navigator.share(data);return;}
+    catch(error){if(error.name==='AbortError')return;}
+  }
+  if(url)return copyLink();
+  download($('gift-image').src,'雪夜邮局·圣诞祝福.png');
+});
 on('box',openBox);
 async function openBox(){
   backTo='';overlay('box');write('collection','正在整理礼物…');
@@ -4606,6 +5034,7 @@ async function openBox(){
 const form=$('letter'),field=form.elements;
 function updateLetter(){
   const k=field.kind.value,v=field.visibility.value;
+  const imageOnly=!post.online&&k==='photo'&&photo!==marketPhoto;
   $('mini').src=k==='photo'?photo:letterIcon(k);
   visible('choose',k==='photo');visible('use-shot',!!shot&&shot!==photo);
   const info=post.online?{
@@ -4613,15 +5042,16 @@ function updateLetter(){
     public:'通过自动审核后，其他访客也能随机抽到。发布后无法撤回。',
     private:'用邮箱登录后保存，只有你自己能看到。'
   }:{
-    friend:'下载一份带着祝福的集市文件，发给朋友。打开后的第一颗就是它，收到文件的人也可以转发。',
+    friend:imageOnly?'照片和祝福会合成明信片，可直接分享图片或长按保存。':'生成专属链接，朋友打开后的第一颗就是你的礼物。链接包含祝福，收到的人也能转发。',
     public:'这颗祝福会留在此浏览器里，使用同一浏览器的朋友都能抽到。',
     private:'只放进此浏览器的礼物盒，不参与随机抽取。'
   };
   write('description',info[v]+' 保留一年。');
-  write('send',v==='friend'?(post.online?'生成朋友链接':'下载祝福文件'):v==='private'?'放进礼物盒':'投入扭蛋机');
+  write('send',v==='friend'?(imageOnly?'制作明信片':'生成朋友链接'):v==='private'?'放进礼物盒':'投入扭蛋机');
 }
 function compose(useShot=false){
   form.reset();photo=useShot&&shot?shot:marketPhoto;
+  if(!useShot)field.kind.value='snowman';
   field.visibility.querySelector('[value=public]').disabled=post.online&&!post.publicReview;
   field.visibility.querySelector('[value=public]').textContent=post.online&&!post.publicReview?'公开池暂未启用':'送给大家';
   field.visibility.querySelector('[value=private]').disabled=post.online&&!post.login&&!post.email;
@@ -4670,12 +5100,21 @@ on('snap',async()=>{
 });
 on('save-shot',()=>backTo==='write'?prepared.toBlob(blob=>downloadBlob(blob,'雪夜邮局·明信片.png')):download(shot,'雪夜邮局·随手拍.jpg'));
 on('use-captured',()=>{if(backTo==='write')dismiss();else compose(true);});
-function finished(gift){
+async function finished(gift){
   const url=post.share(gift),friend=gift.visibility==='friend';
-  record=gift;write('sent-title',friend?'祝福装好啦':'已收入礼物盒');
-  write('sent-description',friend?(url?'把这条链接交给朋友，第一颗扭蛋就是你的祝福。':'把下载好的 HTML 文件发给朋友，请对方用浏览器打开。文件里只附上这颗祝福。'):gift.visibility==='public'?'使用同一浏览器的朋友都能抽到你的祝福。':'明年的今天之前，都可以回到礼物盒看这封信。');
-  visible('url',!!url);$('url').value=url||'';visible('share',friend);
-  write('share',url?'复制朋友链接':'重新下载祝福文件');backTo='';overlay('finish');
+  fileToShare=null;
+  if(friend&&!url){
+    const card=await drawLetter(gift);
+    const blob=await new Promise(resolve=>card.toBlob(resolve));
+    fileToShare=new File([blob],'雪夜邮局·圣诞祝福.png',{type:'image/png'});
+    $('gift-image').src=card.toDataURL();
+  }
+  record=gift;write('sent-title',friend?(url?'祝福装好啦':'明信片做好啦'):'已收入礼物盒');
+  write('sent-description',friend?(url?'把这条链接交给朋友，第一颗扭蛋就是你的祝福。':'把图片发给朋友，也可以长按图片保存。'):gift.visibility==='public'?'使用同一浏览器的朋友都能抽到你的祝福。':'明年的今天之前，都可以回到礼物盒看这封信。');
+  visible('gift-image',friend&&!url);visible('url',!!url);$('url').value=url||'';
+  visible('copy-link',!!url);visible('share',friend&&(!url||!!navigator.share));
+  write('share',url?'分享给朋友':fileToShare&&navigator.canShare?.({files:[fileToShare]})?'分享图片':'保存图片');
+  backTo='';overlay('finish');
 }
 form.onsubmit=async e=>{
   e.preventDefault();const gift=input();if(!gift)return;
@@ -4683,8 +5122,7 @@ form.onsubmit=async e=>{
   $('send').disabled=true;
   try{
     const result=await post.send(gift);sound.fx('sent');
-    if(gift.visibility==='friend'&&!post.share(result))packageGift(result);
-    finished(result);
+    await finished(result);
   }catch(error){note(error.message,4500);}finally{$('send').disabled=false;}
 };
 on('account',async()=>{
@@ -4706,7 +5144,7 @@ login.onsubmit=async e=>{
 async function init(){
   try{
     await post.ready;
-    world=startWorld(T,$('world'),{greet,track,onTarget,use,stick,mark,fade,inspection,press,distance:sound.distance});
+    world=startWorld(T,$('world'),{greet,track,onTarget,use,stick,mark,fade,inspection,press,capsule,distance:sound.distance});
     if(post.friend)approach();else modeUI('arrival');
     visible('loading',false);
     if(post.friendError)note(post.friendError,5800);
@@ -4717,6 +5155,7 @@ async function init(){
     $('loading').querySelector('p').textContent='请使用支持 WebGL 2 的浏览器，开启硬件加速后重新打开。';
   }
 }
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#gift='))location.reload();});
 init();
 
 })();
