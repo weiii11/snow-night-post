@@ -12,6 +12,8 @@
 html,body{margin:0;overflow:hidden;height:100%;background:#101d33;color:#fff6dc;font:15px/1.5 system-ui,"PingFang SC","Microsoft Yahei",sans-serif}
 body{user-select:none}
 [hidden]{display:none!important}
+#finish-dialog #copy-link{width:100%;margin:14px auto 8px}
+#finish-dialog #copy-status{margin:4px auto 10px;color:#30624e}
 button,select,input,textarea{font:inherit;color:inherit}button{border:none;background:transparent;padding:0;cursor:pointer;touch-action:manipulation;transition:background .25s,box-shadow .25s,filter .25s}button:active{filter:brightness(.88)}button:disabled{opacity:.58;cursor:wait}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,#pick:focus-within{outline:3px solid #d7a251;outline-offset:3px}
 svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
@@ -231,15 +233,16 @@ body[data-gift] .machine-title{top:calc(var(--top) + 49px);border-radius:16px;ba
   <button data-close aria-label="关闭">×</button>
   <h2 id="sent-title"></h2><p class="sub" id="sent-description"></p>
   <input readonly id="url" aria-label="礼物链接" hidden>
-  <button type="button" class="plain" id="make-pocket" hidden>改用随信小照</button>
+  <button type="button" class="red" id="copy-link" hidden>复制链接分享给朋友</button>
+  <p class="sub" role="status" id="copy-status" hidden></p>
   <img id="gift-image" alt="可以长按保存的祝福" hidden>
-  <div class="line"><button id="share" class="plain"></button><button id="copy-link" class="plain" hidden>复制链接</button><button id="photo-copy" class="plain" hidden>保存祝福图片</button></div>
+  <div class="line"><button id="share" class="plain"></button><button id="photo-copy" class="plain" hidden>保存祝福图片</button><button type="button" class="plain" id="make-pocket" hidden>改用随信小照</button></div>
   <div class="line actions"><button class="red" id="more">继续扭</button><button class="outline" id="return">回集市</button></div>
 </dialog>
 <dialog id="save-dialog" aria-label="保存到相册">
   <button data-close aria-label="关闭">×</button>
   <h2>保存到相册</h2>
-  <p class="sub">长按下方图片，选择「保存图片」或「存储到照片」。</p>
+  <p class="sub" id="album-hint">长按下方图片，选择「保存图片」或「存储图像」。</p>
   <img id="album-photo" alt="长按保存这张图片">
   <div class="line actions"><button class="red" id="album-share">系统分享</button><button class="outline" id="album-file">下载原图</button></div>
 </dialog>
@@ -1371,19 +1374,27 @@ function downloadBlob(blob,name){
   if(!blob)return note('无法保存这张图片，请再试一次。');
   const url=URL.createObjectURL(blob);download(url,name);setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-const handheld=touch||navigator.maxTouchPoints>0;
+const handheld=touch||navigator.maxTouchPoints>0||/iPhone|iPad|Android/i.test(navigator.userAgent);
+const wechat=handheld&&/MicroMessenger/i.test(navigator.userAgent);
 if(handheld)write('download','保存到相册');
 let albumFile;
 function saveImage(src,name){
   if(!handheld)return download(src,name);
+  $('album-photo').src=src;
+  $('save-dialog').showModal();
+  visible('album-file',!wechat);
+  visible('album-share',false);
+  if(wechat){
+    write('album-hint','长按下方图片，选择「保存图片」或「存储图像」。无需点右上角的菜单。');
+    return;
+  }
+  if(!window.File)return;
   const raw=atob(src.split(',')[1]),bytes=new Uint8Array(raw.length);
   for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
   albumFile=new File([bytes],name,{type:src.slice(5,src.indexOf(';'))});
-  $('album-photo').src=src;
   visible('album-share',!!navigator.share&&!!navigator.canShare?.({files:[albumFile]}));
-  $('save-dialog').showModal();
 }
-on('album-file',()=>downloadBlob(albumFile,albumFile.name));
+on('album-file',()=>albumFile?downloadBlob(albumFile,albumFile.name):download($('album-photo').src,$('album-photo').src.startsWith('data:image/jpeg')?'雪夜邮局.jpg':'雪夜邮局.png'));
 on('album-share',async()=>{
   try{await navigator.share({files:[albumFile]});}
   catch(e){if(e.name!=='AbortError')note('请长按图片保存。');}
@@ -1391,19 +1402,26 @@ on('album-share',async()=>{
 on('download',()=>saveImage($('postcard').querySelector('img').src,'雪夜邮局·圣诞祝福.png'));
 let fileToShare=null;
 async function copyLink(){
-  $('url').select();
-  try{await navigator.clipboard.writeText($('url').value);note('链接已复制，发给朋友就能拆开。');}
-  catch{if(document.execCommand?.('copy'))note('链接已复制。');else note('请长按链接，选择复制。');}
+  const input=$('url'),url=input.value;
+  let ok=false;
+  try{await navigator.clipboard.writeText(url);ok=true;}
+  catch{
+    if(input.value!==url||dialog!=='finish')return;
+    input.focus();input.select();input.setSelectionRange(0,url.length);
+    try{ok=!!document.execCommand?.('copy');}catch{}
+    if(ok)input.blur();
+  }
+  if(input.value!==url||dialog!=='finish')return;
+  write('copy-status',ok?'已复制，去微信聊天框粘贴发送吧。':'请长按上方链接，选择「全选」再复制。');
+  visible('copy-status',true);
 }
 on('forward',()=>finished(current));on('copy-link',copyLink);
 on('share',async()=>{
-  const url=post.share(record);
-  const data=url?{title:'送给你的圣诞祝福',url}:{files:[fileToShare]};
-  if(navigator.share&&(url||fileToShare)&&(!navigator.canShare||navigator.canShare(data))){
+  const data={files:[fileToShare]};
+  if(!wechat&&navigator.share&&fileToShare&&navigator.canShare?.(data)){
     try{await navigator.share(data);return;}
     catch(error){if(error.name==='AbortError')return;}
   }
-  if(url)return copyLink();
   saveImage($('gift-image').src,'雪夜邮局·圣诞祝福.png');
 });
 on('box',openBox);
@@ -1527,11 +1545,11 @@ async function finished(gift){
   record=gift;write('sent-title',friend?(url?'祝福装好啦':'明信片做好啦'):'已收入礼物盒');
   write('sent-description',friend?(url?'把这条链接交给朋友，第一颗扭蛋就是你的祝福。':(post.photoIssue||'')+'可以直接发图片，也可以长按图片保存。'):gift.visibility==='public'?'使用同一浏览器的朋友都能抽到你的祝福。':'明年的今天之前，都可以回到礼物盒看这封信。');
   visible('gift-image',friend&&!url);visible('url',!!url);$('url').value=url||'';
-  visible('copy-link',!!url);visible('share',friend&&(!url||!!navigator.share));
+  visible('copy-status',false);visible('copy-link',!!url);visible('share',friend&&!url);
   if(gift.pocket)write('sent-description','请复制完整长链接私发给朋友。小照随信送达，不用连接照片服务器。');
   visible('make-pocket',friend&&gift.kind==='photo'&&gift.photo!==marketPhoto&&!gift.pocket&&post.photoLinks);
   visible('photo-copy',!!url&&gift.kind==='photo');
-  write('share',url?'分享给朋友':fileToShare&&navigator.canShare?.({files:[fileToShare]})?'分享图片':'保存图片');
+  write('share',!wechat&&fileToShare&&navigator.share&&navigator.canShare?.({files:[fileToShare]})?'分享图片':'保存图片');
   backTo='';overlay('finish');
 }
 on('make-pocket',async()=>{
