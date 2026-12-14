@@ -173,6 +173,12 @@ body[data-gift] .machine-title{top:calc(var(--top) + 49px);border-radius:16px;ba
     <span id="rolling" class="tip" hidden>一颗祝福正落下来…</span>
   </div>
 </div>
+<dialog id="delivery-dialog" aria-labelledby="delivery-heading">
+  <button data-close aria-label="关闭">×</button>
+  <h2 id="delivery-heading">照片来信还没打开</h2>
+  <p class="sub" role="status" id="delivery-status"></p>
+  <div class="line actions"><button class="red" id="retry-letter">重新收信</button><button class="outline" id="visit-market">先逛集市</button></div>
+</dialog>
 <dialog id="guide-dialog" aria-label="集市导览">
   <button data-close aria-label="关闭">×</button>
   <h2>雪夜漫游</h2>
@@ -224,7 +230,7 @@ body[data-gift] .machine-title{top:calc(var(--top) + 49px);border-radius:16px;ba
   <h2 id="sent-title"></h2><p class="sub" id="sent-description"></p>
   <input readonly id="url" aria-label="礼物链接" hidden>
   <img id="gift-image" alt="可以长按保存的祝福" hidden>
-  <div class="line"><button id="share" class="plain"></button><button id="copy-link" class="plain" hidden>复制链接</button></div>
+  <div class="line"><button id="share" class="plain"></button><button id="copy-link" class="plain" hidden>复制链接</button><button id="photo-copy" class="plain" hidden>保存祝福图片</button></div>
   <div class="line actions"><button class="red" id="more">继续扭</button><button class="outline" id="return">回集市</button></div>
 </dialog>
 <dialog id="save-dialog" aria-label="保存到相册">
@@ -4534,7 +4540,7 @@ function createPost(){
   const seeds=new Map(starter.map(g=>[g.id,g]));
   const memory=new Map();
   const post={online:false,login:false,publicReview:false,email:null,persistent:false,
-    friend:null,friendError:'',syncError:'',save,box,draw,send,share,start,finish,logout};
+    friend:null,friendError:'',syncError:'',retryDelivery:delivery,save,box,draw,send,share,start,finish,logout};
   let db,last='';
 
   // Keep guest mail separate from signed-in accounts. A denied storage request
@@ -4647,6 +4653,7 @@ function createPost(){
   const publicPage='https://weiii11.github.io/snow-night-post/';
   const parcelService='https://snow-night-parcels.huangww1122.chatgpt.site';
   post.photoLinks=!!(parcelService&&crypto.subtle&&location.protocol==='https:');
+  post.photoLink=location.hash?.startsWith('#photo=');
   const photoCode=/^([0-9a-f]{32})\.([\w-]{43})$/;
   function b64(data){
     let s='';
@@ -4654,17 +4661,33 @@ function createPost(){
     return btoa(s);
   }
   const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-  async function relay(path,body){
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
+  async function relay(path,body,timeout=18000){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
     try{
       const response=await fetch(parcelService+'/v1'+path,{method:body?'POST':'GET',body,
         headers:body?{'Content-Type':'text/plain'}:{},credentials:'omit',redirect:'error',cache:'no-store',
         referrerPolicy:'no-referrer',signal:controller.signal});
-      if(response.status===429)throw Error('邮局暂时收满了。');
+      if(response.status===429)throw Error(body?'邮局暂时收满了。':'读取来信的次数太多，请稍后再试。');
       if(response.status===404)throw Error('这颗扭蛋已过期或链接有误。');
+      if(!body&&(response.status>=500||response.status===408))throw new TypeError('unavailable');
       if(!response.ok)throw Error('暂时连不上照片邮局。');
+      if(!body&&!response.headers.get('content-type')?.startsWith('application/octet-stream'))throw new TypeError('unexpected response');
       return body?await response.json():new Uint8Array(await response.arrayBuffer());
     }finally{clearTimeout(timer);}
+  }
+  // Retry only reads. Repeating an upload could create two parcels.
+  async function receivePacket(id){
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const packet=await relay('/'+id,undefined,attempt?13500:7500);
+        if(packet.length<32||packet.length>301024)throw new TypeError('incomplete');
+        return packet;
+      }catch(error){
+        if(error.name!=='AbortError'&&error.name!=='TypeError')throw error;
+        if(attempt)throw Error('暂时连不上照片邮局。请切换 Wi-Fi 或移动网络后重试，也可以请寄件人直接发祝福图片。');
+        await new Promise(resolve=>setTimeout(resolve,750));
+      }
+    }
   }
   async function seal(g){
     const jpeg=bytes(g.photo.split(',')[1]);
@@ -4685,12 +4708,18 @@ function createPost(){
   }
   async function unsealPhoto(code){
     const match=photoCode.exec(code);
-    if(!match||!post.photoLinks)throw Error('请在支持加密的浏览器中打开完整链接。');
+    if(!match)throw Error('照片链接不完整，请从聊天里复制整条链接后重新打开。');
     const [,id,secret]=match;
-    const packet=await relay('/'+id);
-    if(packet.length<32||packet.length>301024)throw Error('来信不完整。');
+    // Reopen an already saved gift on this device only for the exact same link.
+    const localId='local-'+id;
+    const saved=memory.get(localId)||await transaction('readonly',store=>store.get(localId));
+    if(saved?.parcel===code&&saved.kind==='photo'&&saved.visibility==='friend'&&saved.expires>Date.now())return saved;
+    if(!post.photoLinks)throw Error('当前浏览器无法解密照片，请复制完整链接到 Safari 或 Chrome 打开。');
+    const packet=await receivePacket(id);
     const key=await crypto.subtle.importKey('raw',bytes(secret.replaceAll('-','+').replaceAll('_','/')),'AES-GCM',false,['decrypt']);
-    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12)},key,packet.slice(12));
+    let plain;
+    try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12)},key,packet.slice(12));}
+    catch{throw Error('照片已取回，但无法解密。请重新复制完整链接，在 Safari 或 Chrome 中打开。');}
     const start=2+new DataView(plain).getUint16(0);
     const [sender,message,expires]=JSON.parse(new TextDecoder().decode(plain.slice(2,start)));
     const jpeg=new Uint8Array(plain,start);
@@ -4712,10 +4741,11 @@ function createPost(){
     return {kind:kinds[i],visibility:'friend',expires,id:'local-'+h,sender,message,photo:i===3?marketPhoto:undefined};
   }
   async function delivery(){
+    post.friendError='';
     const id=new URLSearchParams(location.search).get('gift');
     try{
       const fragment=location.hash||'';
-      const g=fragment.startsWith('#photo=')?await unsealPhoto(fragment.slice(7).split('&')[0]):
+      const g=fragment.startsWith('#photo=')?await unsealPhoto(fragment.slice(7).split('&')[0].replace(/(?:%C2%A0|%20|%0A|%0D|%E2%80%8B)+$/i,'')):
         fragment.startsWith('#gift=')?decodeParcel(fragment.slice(6).split('&')[0]):JSON.parse(document.getElementById('parcel')?.textContent||'null');
       if(g){
         if(g.visibility!=='friend'||!Number.isFinite(g.expires)||g.expires<=Date.now())throw Error('这颗扭蛋已经过期，或文件有误。');
@@ -5640,9 +5670,19 @@ async function finished(gift){
   write('sent-description',friend?(url?'把这条链接交给朋友，第一颗扭蛋就是你的祝福。':(post.photoIssue||'')+'可以直接发图片，也可以长按图片保存。'):gift.visibility==='public'?'使用同一浏览器的朋友都能抽到你的祝福。':'明年的今天之前，都可以回到礼物盒看这封信。');
   visible('gift-image',friend&&!url);visible('url',!!url);$('url').value=url||'';
   visible('copy-link',!!url);visible('share',friend&&(!url||!!navigator.share));
+  visible('photo-copy',!!url&&!!gift.parcel);
   write('share',url?'分享给朋友':fileToShare&&navigator.canShare?.({files:[fileToShare]})?'分享图片':'保存图片');
   backTo='';overlay('finish');
 }
+on('photo-copy',async()=>{
+  const gift=record;
+  $('photo-copy').disabled=true;
+  try{
+    const card=await drawLetter(gift);
+    if(dialog==='finish'&&record===gift)saveImage(card.toDataURL(),'雪夜邮局·圣诞祝福.png');
+  }catch{note('图片生成失败，请从礼物盒打开这封祝福后保存。');}
+  finally{$('photo-copy').disabled=false;}
+});
 form.onsubmit=async e=>{
   e.preventDefault();const gift=input();if(!gift)return;
   if(post.online&&gift.visibility==='private'&&!post.email){backTo='write';overlay('login');return;}
@@ -5668,13 +5708,28 @@ login.onsubmit=async e=>{
   try{await post.finish(login.elements.email.value,login.querySelector('[name=code]').value);login.reset();dismiss();note(post.syncError||'邮箱已登录。');}
   catch(error){note(error.message);}
 };
+on('visit-market',()=>{sound.start();go('gate');});
+on('retry-letter',async()=>{
+  $('retry-letter').disabled=true;
+  write('delivery-status','正在取回照片来信…');
+  try{
+    await post.retryDelivery();
+    if(dialog!=='delivery')return;
+    if(post.friend)approach();
+    else write('delivery-status',post.friendError);
+  }finally{$('retry-letter').disabled=false;}
+});
 async function init(){
   try{
+    if(post.photoLink)$('loading').querySelector('p').textContent='正在取回照片来信…';
     await post.ready;
+    $('loading').querySelector('p').textContent='正在点亮集市的灯';
     world=startWorld(T,$('world'),{greet,track,onTarget,use,stick,mark,fade,inspection,press,capsule,distance:sound.distance});
     if(post.friend)approach();else modeUI('arrival');
     visible('loading',false);
-    if(post.friendError)note(post.friendError,5800);
+    if(post.friendError&&post.photoLink){
+      write('delivery-status',post.friendError);overlay('delivery');
+    }else if(post.friendError)note(post.friendError,5800);
     $('world').addEventListener('webglcontextlost',e=>{e.preventDefault();note('画面暂时中断，正在恢复。',5500);});
     $('world').addEventListener('webglcontextrestored',()=>world.draw());
   }catch(error){
