@@ -74,8 +74,9 @@ h2{font:600 24px/1.45 var(--serif);letter-spacing:.055em;margin:0 16px 12px;colo
 .outline{border:1px solid #af7347;color:#803833;background:#fff8e54d}
 .plain{font-size:14px;color:#863934;padding:9px 5px;text-decoration:underline;text-decoration-color:#a26c484f;text-underline-offset:4px}
 #gift-dialog{width:min(94vw,540px,calc(76vh + 18px));padding-top:24px}
-#postcard canvas,#captured canvas,#captured img{display:block;width:100%;height:auto;margin:auto;box-shadow:0 7px 14px #401f1721}
-#postcard canvas{max-height:calc(91dvh - 199px);min-height:0;object-fit:contain;width:auto;max-width:100%}
+#postcard img,#captured canvas,#captured img,#album-photo{display:block;width:100%;height:auto;margin:auto;box-shadow:0 7px 14px #401f1721}
+#postcard img,#album-photo{max-height:calc(91dvh - 199px);min-height:0;object-fit:contain;width:auto;max-width:100%}
+#postcard img,#captured img,#album-photo,#gift-image{-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;touch-action:auto}
 #captured img{max-height:58dvh;object-fit:contain}
 #image-dialog{width:min(94vw,540px)}
 #image-dialog .actions{margin-top:19px}
@@ -112,7 +113,7 @@ input::placeholder,textarea::placeholder{color:#957558}
 @media(max-height:580px){
   :root{--pad:12px}.masthead{bottom:3%;gap:3px}.title{font-size:30px}.eyebrow{display:none}
   #machine-ui .bottom{bottom:12px;gap:2px}#machine-ui .tiny{position:fixed;left:calc(50% + 18vw);bottom:0;width:130px}
-  .gold{min-height:39px;padding:8px 17px}#postcard canvas{max-height:none}
+  .gold{min-height:39px;padding:8px 17px}#postcard img{max-height:none}
   .jump{top:calc(var(--top) + 56px);bottom:auto}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -225,6 +226,13 @@ body[data-gift] .machine-title{top:calc(var(--top) + 49px);border-radius:16px;ba
   <img id="gift-image" alt="可以长按保存的祝福" hidden>
   <div class="line"><button id="share" class="plain"></button><button id="copy-link" class="plain" hidden>复制链接</button></div>
   <div class="line actions"><button class="red" id="more">继续扭</button><button class="outline" id="return">回集市</button></div>
+</dialog>
+<dialog id="save-dialog" aria-label="保存到相册">
+  <button data-close aria-label="关闭">×</button>
+  <h2>保存到相册</h2>
+  <p class="sub">长按下方图片，选择「保存图片」或「存储到照片」。</p>
+  <img id="album-photo" alt="长按保存这张图片">
+  <div class="line actions"><button class="red" id="album-share">系统分享</button><button class="outline" id="album-file">下载原图</button></div>
 </dialog>
 <dialog id="login-dialog" aria-label="邮箱保存">
   <button data-close aria-label="关闭">×</button>
@@ -632,6 +640,11 @@ function winterLight(K,renderer) {
 function buildVillage(K) {
   const { T,scene,group,box,ball,cyl,rod,material,mesh,glow,bulb,shadow,solid } = K;
   const town = group(scene);
+  K.facades=[];
+  function protect(x,z,yaw,width,depth,lip){
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    K.facades.push({x:x+s*lip/2,z:z+c*lip/2,c,s,halfW:width/2+.32,halfD:(depth+lip)/2+.32});
+  }
   town.name = '老城 · 施特恩广场';
   let seed = 381;
   const random = () => ((seed = Math.imul(1664525,seed)+1013904223 >>> 0) / 4294967296);
@@ -1203,6 +1216,7 @@ function buildVillage(K) {
       box(g,X,h+rise*1.01+.59,Z,.91,.19,.85,snow);
     }
     if(near) {
+      protect(x,z,yaw,w,d,shop!=null?.83:.26);
       shadow(g,0,0,w*.72,d*.68,.48);
       shadow(g,0,d*.47,w*.74,1.44,.65);
       const first=h*.31, arch=idx%2===0;
@@ -1245,20 +1259,21 @@ function buildVillage(K) {
   // The foreground is a wide entrance between the two nearest rows. The north side
   // is lower to expose a second horizon of cathedral roofs behind the market.
   const houses=[
-    [-20,-18,.57],[-14.9,-21,.46],[-9.2,-21.8,.19],[-3.4,-22.5,.09],
-    [2.6,-22.9,-.08],[8.7,-22.3,-.2],[14.8,-20.6,-.45],[20,-17.2,-.74],
-    [-22.6,-12.2,1.22],[-24.3,-6.2,1.34],[-24.4,.22,1.57],[-23.6,6.35,1.68],[-22,12.35,1.9],
-    [-18.55,17.2,2.25],[-13.7,21.5,2.52],[-8.25,25,2.76],
-    [23.4,-11.8,-1.27],[24.7,-5.7,-1.48],[24.5,.7,-1.63],[23.8,6.95,-1.7],
-    [21.4,12.7,-1.97],[18.1,18.3,-2.38],[13.4,22.6,-2.56],[8,25.3,-2.81],
-    [-3.7,32,Math.PI],[3.35,32.5,-Math.PI],
+    [-20.35,-18.21,.57],[-15.38,-21,.46],[-8.95,-21.8,.19],[-3.4,-22.5,.09],
+    [2.6,-22.9,-.08],[8.7,-22.3,-.2],[14.8,-20.6,-.45],[20.41,-17.42,-.74],
+    [-22.6,-12.2,1.22],[-24.3,-6.2,1.34],[-24.4,.22,1.57],[-23.6,6.35,1.68],[-22,12.14,1.9],
+    [-18.55,17.2,2.25],[-13.7,23.25,2.52],[-8.25,26.75,2.76],
+    [23.4,-11.19,-1.27],[24.7,-5.51,-1.48],[24.5,.7,-1.63],[23.8,6.95,-1.7],
+    [21.4,12.7,-1.97],[18.1,18.3,-2.38],[13.4,24.35,-2.56],[8,27.05,-2.81],
+    [-3.7,32,Math.PI],[3.35,32.96,-Math.PI],
   ];
   const shopfronts={2:0,3:1,10:2,12:1,14:0,17:1,19:0,23:2};
   houses.forEach(([x,z,yaw],i)=>{
     const north=i<8;
     const low=north&&x>2&&x<17;
     const setback=i%3===0?-.86:.41;
-    oldHouse(x+Math.sin(yaw)*setback,z+Math.cos(yaw)*setback,yaw,5.2+random()*1.14,5.5+random()*.7,
+    const width=(5.2+random()*1.14)*([9,10,11,18,21,24].includes(i)?1:.9);
+    oldHouse(x+Math.sin(yaw)*setback,z+Math.cos(yaw)*setback,yaw,width,5.5+random()*.7,
       (low?4.6:5.86)+random()*(low?1.28:3.11),(low?2:2.36)+random()*1.88,i%8,true,shopfronts[i]);
   });
   for(let i=0;i<19;i++){
@@ -1391,6 +1406,7 @@ function buildVillage(K) {
     const g=group(town,x,0,z);
     g.rotation.y=yaw;
     const width=3.65,depth=2.6,p=width/2,q=depth/2;
+    protect(x,z,yaw,width+.16,depth+.12,.18);
     const facadeColor=[0xb84841,0x83423e,0x216053,0xa34f41][style];
     const striped=[0xa02b36,0xbf5b40,0x246158,0xb43f42][style];
     const products=Math.min(style,2);
@@ -3309,7 +3325,7 @@ function dressSquare(K){
       }
     }
   }
-  for(const [x,z,h] of [[-17.9,2.9,6.85],[-18.9,4.87,4.16],[-14.24,15.8,6.2],[14.29,15.92,5.2],[16,14.21,3.45],[18.44,2.33,5.84],[19.62,.74,4.32],[5.83,-14.73,5.5],[-11.55,-15.25,7.25],[-13.41,-14.31,4.04],[-4.86,23.4,4.11],[4.97,23.66,5.2]])fir(x,z,h);
+  for(const [x,z,h] of [[-17.9,2.9,6.85],[-18.65,4.87,4.16],[-13.27,14.52,5.55],[14.29,15.92,5.2],[16,14.21,3.45],[18.44,2.33,5.84],[19.62,.74,4.32],[5.83,-14.73,5.5],[-11.55,-14.88,6.8],[-13.41,-14.31,4.04],[-4.86,23.4,4.11],[3.59,22.02,4.38]])fir(x,z,h);
   function bench(x,z,angle){
     const b=group(scene,x,0,z);b.rotation.y=angle;solid(x,z,.98);
     for(const sign of [-1,1]){
@@ -3556,6 +3572,15 @@ function stroll(K,canvas,camera,player,hooks){
       x=cx+(x-cx)*ratio;z=cz+(z-cz)*ratio;
     }
     x=clamp(x,-19.1,19.1);z=clamp(z,-19.7,20.5);
+    // Keep the camera outside the entire rotated storefront, including its projecting glass.
+    for(let pass=0;pass<3;pass++)for(const f of K.facades){
+      const dx=x-f.x,dz=z-f.z;
+      const u=dx*f.c-dz*f.s,v=dx*f.s+dz*f.c;
+      const du=f.halfW-Math.abs(u),dv=f.halfD-Math.abs(v);
+      if(du<=0||dv<=0)continue;
+      const shiftX=du<dv?Math.sign(u||1)*du:0,shiftZ=du<dv?0:Math.sign(v||1)*dv;
+      x+=shiftX*f.c+shiftZ*f.s;z+=shiftZ*f.c-shiftX*f.s;
+    }
     const moved=Math.hypot(player.x-x,player.z-z);
     player.x=x;player.z=z;
     return moved;
@@ -3980,9 +4005,8 @@ function startWorld(T,canvas,hooks){
   const paths=stroll(K,canvas,camera,player,{...hooks,
     orbit(dx,dy){
       if(startRoll)return;
-      const direction=inspect?-1:1;
-      orbit=clamp(orbit+direction*dx*2,-1.16,1.16);
-      tilt=clamp(tilt+direction*dy,-.28,.67);
+      orbit=clamp(orbit+(inspect?-dx:dx)*2,-1.16,1.16);
+      tilt=clamp(tilt+dy,-.28,.67);
     },
     zoom(dy){if(!startRoll){inspect=dy<0;hooks.inspection?.(inspect);}}
   });
@@ -4227,6 +4251,59 @@ function createPost(){
   }
   const newId=()=>'local-'+Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
   const publicPage='https://weiii11.github.io/snow-night-post/';
+  // Only enable uploads once anonymous delivery has been verified on the hosted Worker.
+  const parcelService='';
+  post.photoLinks=!!(parcelService&&crypto.subtle&&location.protocol==='https:');
+  const photoCode=/^([0-9a-f]{32})\.([\w-]{43})$/;
+  function b64(data){
+    let s='';
+    for(let i=0;i<data.length;i+=16384)s+=String.fromCharCode(...data.subarray(i,i+16384));
+    return btoa(s);
+  }
+  const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  async function relay(path,body){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
+    try{
+      const response=await fetch(parcelService+'/v1'+path,{method:body?'POST':'GET',body,
+        headers:body?{'Content-Type':'text/plain'}:{},credentials:'omit',redirect:'error',cache:'no-store',
+        referrerPolicy:'no-referrer',signal:controller.signal});
+      if(response.status===429)throw Error('邮局暂时收满了。');
+      if(response.status===404)throw Error('这颗扭蛋已过期或链接有误。');
+      if(!response.ok)throw Error('暂时连不上照片邮局。');
+      return body?await response.json():new Uint8Array(await response.arrayBuffer());
+    }finally{clearTimeout(timer);}
+  }
+  async function seal(g){
+    const jpeg=bytes(g.photo.split(',')[1]);
+    if(jpeg.length>300000)throw Error('照片过大。');
+    const meta=new TextEncoder().encode(JSON.stringify([g.sender,g.message,g.expires]));
+    const plain=new Uint8Array(2+meta.length+jpeg.length);
+    new DataView(plain.buffer).setUint16(0,meta.length);
+    plain.set(meta,2);plain.set(jpeg,2+meta.length);
+    const raw=crypto.getRandomValues(new Uint8Array(32)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt']);
+    const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain);
+    const packet=new Uint8Array(12+encrypted.byteLength);packet.set(iv);packet.set(new Uint8Array(encrypted),12);
+    const {id,expires}=await relay('',packet);
+    if(!/^[0-9a-f]{32}$/.test(id)||!Number.isFinite(expires)||expires<=Date.now())throw Error('寄信失败。');
+    g.expires=Math.min(g.expires,expires);
+    g.id='local-'+id;
+    g.parcel=id+'.'+b64(raw).replaceAll('+','-').replaceAll('/','_').slice(0,-1);
+  }
+  async function unsealPhoto(code){
+    const match=photoCode.exec(code);
+    if(!match||!post.photoLinks)throw Error('请在支持加密的浏览器中打开完整链接。');
+    const [,id,secret]=match;
+    const packet=await relay('/'+id);
+    if(packet.length<32||packet.length>301024)throw Error('来信不完整。');
+    const key=await crypto.subtle.importKey('raw',bytes(secret.replaceAll('-','+').replaceAll('_','/')),'AES-GCM',false,['decrypt']);
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12)},key,packet.slice(12));
+    const start=2+new DataView(plain).getUint16(0);
+    const [sender,message,expires]=JSON.parse(new TextDecoder().decode(plain.slice(2,start)));
+    const jpeg=new Uint8Array(plain,start);
+    if(jpeg[0]!==255||jpeg[1]!==216||jpeg.length>300000)throw Error('来信中的照片无法读取。');
+    return {id:'local-'+id,kind:'photo',visibility:'friend',sender,message,expires,parcel:code,photo:'data:image/jpeg;base64,'+b64(jpeg)};
+  }
   const kinds=['tree','snowman','star','photo'];
   function encodeParcel(g){
     if(g.kind==='photo'&&g.photo!==marketPhoto)return null;
@@ -4245,16 +4322,18 @@ function createPost(){
     const id=new URLSearchParams(location.search).get('gift');
     try{
       const fragment=location.hash||'';
-      const g=fragment.startsWith('#gift=')?decodeParcel(fragment.slice(6).split('&')[0]):JSON.parse(document.getElementById('parcel')?.textContent||'null');
+      const g=fragment.startsWith('#photo=')?await unsealPhoto(fragment.slice(7).split('&')[0]):
+        fragment.startsWith('#gift=')?decodeParcel(fragment.slice(6).split('&')[0]):JSON.parse(document.getElementById('parcel')?.textContent||'null');
       if(g){
         if(g.visibility!=='friend'||!Number.isFinite(g.expires)||g.expires<=Date.now())throw Error('这颗扭蛋已经过期，或文件有误。');
         post.friend={...content(g),id:local.test(g.id)?g.id:newId(),expires:Math.min(g.expires,Date.now()+year)};
+        if(g.parcel&&photoCode.test(g.parcel))post.friend.parcel=g.parcel;
       }else if(id!==null){
         if(!remote.test(id))throw Error('这条祝福链接有误。');
         if(!post.online)throw Error('请联网后打开这条祝福链接。');
         post.friend=await api('friend?id='+id);
       }
-    }catch(error){post.friendError=error instanceof SyntaxError?'这封祝福的文件有误。':error.message;}
+    }catch(error){post.friendError=error instanceof SyntaxError?'这封祝福的文件有误。':error.name==='Error'?error.message:'暂时打不开这封来信，请检查完整链接后重试。';}
   }
   async function init(){
     try{
@@ -4262,7 +4341,6 @@ function createPost(){
       db.onversionchange=forgetStore;
       post.persistent=true;
     }catch{forgetStore();}
-    await guests();
   }
   post.ready=Promise.all([init()]).then(()=>Promise.all([delivery(),sync()])).then(()=>{});
 
@@ -4301,12 +4379,18 @@ function createPost(){
   }
   async function send(input){
     await post.ready;
+    post.photoIssue='';
     const data=content(input);
     const gift=post.online?await api('gifts',data):{...data,id:newId(),expires:Date.now()+year};
+    if(!post.online&&post.photoLinks&&data.visibility==='friend'&&data.kind==='photo'&&data.photo!==marketPhoto){
+      try{await seal(gift);}
+      catch(error){post.photoIssue=error.message==='邮局暂时收满了。'?error.message:'链接暂时无法生成。';}
+    }
     return save(gift);
   }
   function share(gift){
     if(gift?.visibility!=='friend'||gift.expires<=Date.now())return null;
+    if(gift.parcel&&photoCode.test(gift.parcel))return publicPage+'#photo='+gift.parcel;
     if(local.test(gift.id))return encodeParcel(gift);
     if(!post.online||!remote.test(gift.id))return null;
     return location.origin+'/3d?gift='+gift.id;
@@ -4860,6 +4944,11 @@ function dismiss(){
   else overlay();
 }
 for(const el of document.querySelectorAll('dialog')){
+  if(el.id==='save-dialog'){
+    el.querySelector('[data-close]').onclick=()=>el.close();
+    el.addEventListener('close',()=>{$('album-photo').removeAttribute('src');albumFile=null;});
+    continue;
+  }
   el.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
   el.querySelector('[data-close]').onclick=dismiss;
   el.addEventListener('click',e=>{
@@ -4878,8 +4967,9 @@ function fade(){
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches)$('flash').animate([{opacity:.27},{opacity:0}],{duration:490,easing:'ease-out'});
 }
 function go(id){
+  const returning=mode==='machine';
   backTo='';overlay();token++;modeUI('market');world.go(id);
-  if(id==='gate'){
+  if(id==='gate'||returning||id==='machine'){
     write('tip',touch?'左下方滑动行走，拖动画面看四周':'拖动环顾，点雪地或按 WASD 行走');
     visible('tip',true);clearTimeout(hint);hint=setTimeout(()=>visible('tip',false),6000);
   }
@@ -4900,7 +4990,7 @@ function approach(){
 }
 function onTarget(id){
   focus=id;visible('interact',!!id);
-  if(id){write('interact',id==='machine'?'走近水晶球':walks[id].action);visible('tip',false);}
+  if(id)write('interact',id==='machine'?'走近水晶球':walks[id].action);
   document.querySelector('.jump').hidden=id==='machine';
 }
 function use(id){
@@ -4990,7 +5080,8 @@ function seeGift(gift,image,fromBox=false){
   const sender=gift.sender||'一位朋友';
   write('from',gift.visibility==='friend'?sender+'送给你的圣诞祝福':gift.visibility==='private'?'写给自己的圣诞祝福':sender+'的来信');
   const text=document.createElement('span');text.className='sr-only';text.textContent=gift.message;
-  $('postcard').replaceChildren(image,text);
+  const photoCard=new Image();photoCard.src=image.toDataURL();photoCard.alt='圣诞祝福，长按可保存';
+  $('postcard').replaceChildren(photoCard,text);
   visible('forward',gift.visibility==='friend');write('forward','转送朋友');
   backTo=fromBox?'box':'';overlay('gift');
 }
@@ -5002,7 +5093,24 @@ function downloadBlob(blob,name){
   if(!blob)return note('无法保存这张图片，请再试一次。');
   const url=URL.createObjectURL(blob);download(url,name);setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-on('download',()=>art.toBlob(blob=>downloadBlob(blob,'雪夜邮局·圣诞祝福.png'),'image/png'));
+const handheld=touch||navigator.maxTouchPoints>0;
+if(handheld)write('download','保存到相册');
+let albumFile;
+function saveImage(src,name){
+  if(!handheld)return download(src,name);
+  const raw=atob(src.split(',')[1]),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
+  albumFile=new File([bytes],name,{type:src.slice(5,src.indexOf(';'))});
+  $('album-photo').src=src;
+  visible('album-share',!!navigator.share&&!!navigator.canShare?.({files:[albumFile]}));
+  $('save-dialog').showModal();
+}
+on('album-file',()=>downloadBlob(albumFile,albumFile.name));
+on('album-share',async()=>{
+  try{await navigator.share({files:[albumFile]});}
+  catch(e){if(e.name!=='AbortError')note('请长按图片保存。');}
+});
+on('download',()=>saveImage($('postcard').querySelector('img').src,'雪夜邮局·圣诞祝福.png'));
 let fileToShare=null;
 async function copyLink(){
   $('url').select();
@@ -5018,7 +5126,7 @@ on('share',async()=>{
     catch(error){if(error.name==='AbortError')return;}
   }
   if(url)return copyLink();
-  download($('gift-image').src,'雪夜邮局·圣诞祝福.png');
+  saveImage($('gift-image').src,'雪夜邮局·圣诞祝福.png');
 });
 on('box',openBox);
 async function openBox(){
@@ -5050,7 +5158,8 @@ async function openBox(){
 const form=$('letter'),field=form.elements;
 function updateLetter(){
   const k=field.kind.value,v=field.visibility.value;
-  const imageOnly=!post.online&&k==='photo'&&photo!==marketPhoto;
+  const custom=!post.online&&k==='photo'&&photo!==marketPhoto;
+  const imageOnly=custom&&!post.photoLinks;
   $('mini').src=k==='photo'?photo:letterIcon(k);
   visible('choose',k==='photo');visible('use-shot',!!shot&&shot!==photo);
   const info=post.online?{
@@ -5058,11 +5167,11 @@ function updateLetter(){
     public:'通过自动审核后，其他访客也能随机抽到。发布后无法撤回。',
     private:'用邮箱登录后保存，只有你自己能看到。'
   }:{
-    friend:imageOnly?'照片和祝福会合成明信片，可直接分享图片或长按保存。':'生成专属链接，朋友打开后的第一颗就是你的礼物。链接包含祝福，收到的人也能转发。',
+    friend:imageOnly?'照片和祝福会合成明信片，可直接分享图片或长按保存。':custom?'生成链接时会加密上传照片和祝福。拿到完整链接的人可拆开和转发。':'生成专属链接，朋友打开后的第一颗就是你的礼物。链接包含祝福，收到的人也能转发。',
     public:'这颗祝福会留在此浏览器里，使用同一浏览器的朋友都能抽到。',
     private:'只放进此浏览器的礼物盒，不参与随机抽取。'
   };
-  write('description',info[v]+' 保留一年。');
+  write('description',(custom?'照片已压缩至 '+Math.ceil(atob(photo.split(',')[1]).length/1000)+' KB。':'')+info[v]+' 保留一年。');
   write('send',v==='friend'?(imageOnly?'制作明信片':'生成朋友链接'):v==='private'?'放进礼物盒':'投入扭蛋机');
 }
 function compose(useShot=false){
@@ -5078,12 +5187,20 @@ on('default-photo',()=>{photo=marketPhoto;updateLetter();});
 on('use-shot',()=>{photo=shot;updateLetter();});
 async function scaled(src){
   const img=new Image();img.src=src;await img.decode();
-  const factor=Math.min(1,1550/Math.max(img.naturalWidth,img.naturalHeight));
-  const layer=document.createElement('canvas');layer.width=Math.max(1,Math.round(img.naturalWidth*factor));layer.height=Math.max(1,Math.round(img.naturalHeight*factor));
-  const ctx=layer.getContext('2d');ctx.fillStyle='#fff4dc';ctx.fillRect(0,0,layer.width,layer.height);ctx.drawImage(img,0,0,layer.width,layer.height);
-  for(const q of [.9,.78,.65,.48,.35]){
-    const data=layer.toDataURL('image/jpeg',q);
-    if(data.length<=1200000)return data;
+  const layer=document.createElement('canvas'),ctx=layer.getContext('2d');
+  for(let edge=Math.min(1550,Math.max(img.naturalWidth,img.naturalHeight));edge>=1;edge=Math.floor(edge*.79)){
+    const factor=edge/Math.max(img.naturalWidth,img.naturalHeight);
+    layer.width=Math.max(1,Math.round(img.naturalWidth*factor));layer.height=Math.max(1,Math.round(img.naturalHeight*factor));
+    ctx.fillStyle='#fff4dc';ctx.fillRect(0,0,layer.width,layer.height);ctx.drawImage(img,0,0,layer.width,layer.height);
+    for(const q of [.9,.81,.72,.63]){
+      const blob=await new Promise(done=>layer.toBlob(done,'image/jpeg',q));
+      if(blob?.type==='image/jpeg'&&blob.size<=300000){
+        return new Promise((res,rej)=>{
+          const reader=new FileReader();reader.onload=()=>res(reader.result);reader.onerror=()=>rej(reader.error);
+          reader.readAsDataURL(blob);
+        });
+      }
+    }
   }
   throw Error('这张照片太大，请换一张。');
 }
@@ -5103,7 +5220,7 @@ on('preview',async()=>{
   const gift=input();if(!gift)return;
   try{
     prepared=await drawLetter(gift);write('image-heading','祝福预览');$('captured').replaceChildren(prepared);
-    write('save-shot','下载图片');write('use-captured','继续写');backTo='write';overlay('image');
+    write('save-shot',handheld?'保存到相册':'下载图片');write('use-captured','继续写');backTo='write';overlay('image');
   }catch(error){note(error.message);}
 });
 on('snap',async()=>{
@@ -5114,7 +5231,7 @@ on('snap',async()=>{
     write('save-shot','保存照片');write('use-captured','写成明信片');backTo='';overlay('image');
   }catch{note('没有拍好，再试一次。');}
 });
-on('save-shot',()=>backTo==='write'?prepared.toBlob(blob=>downloadBlob(blob,'雪夜邮局·明信片.png')):download(shot,'雪夜邮局·随手拍.jpg'));
+on('save-shot',()=>backTo==='write'?saveImage(prepared.toDataURL(),'雪夜邮局·明信片.png'):saveImage(shot,'雪夜邮局·随手拍.jpg'));
 on('use-captured',()=>{if(backTo==='write')dismiss();else compose(true);});
 async function finished(gift){
   const url=post.share(gift),friend=gift.visibility==='friend';
@@ -5126,7 +5243,7 @@ async function finished(gift){
     $('gift-image').src=card.toDataURL();
   }
   record=gift;write('sent-title',friend?(url?'祝福装好啦':'明信片做好啦'):'已收入礼物盒');
-  write('sent-description',friend?(url?'把这条链接交给朋友，第一颗扭蛋就是你的祝福。':'把图片发给朋友，也可以长按图片保存。'):gift.visibility==='public'?'使用同一浏览器的朋友都能抽到你的祝福。':'明年的今天之前，都可以回到礼物盒看这封信。');
+  write('sent-description',friend?(url?'把这条链接交给朋友，第一颗扭蛋就是你的祝福。':(post.photoIssue||'')+'可以直接发图片，也可以长按图片保存。'):gift.visibility==='public'?'使用同一浏览器的朋友都能抽到你的祝福。':'明年的今天之前，都可以回到礼物盒看这封信。');
   visible('gift-image',friend&&!url);visible('url',!!url);$('url').value=url||'';
   visible('copy-link',!!url);visible('share',friend&&(!url||!!navigator.share));
   write('share',url?'分享给朋友':fileToShare&&navigator.canShare?.({files:[fileToShare]})?'分享图片':'保存图片');
@@ -5135,11 +5252,11 @@ async function finished(gift){
 form.onsubmit=async e=>{
   e.preventDefault();const gift=input();if(!gift)return;
   if(post.online&&gift.visibility==='private'&&!post.email){backTo='write';overlay('login');return;}
-  $('send').disabled=true;
+  $('send').disabled=true;write('send','正在装进扭蛋…');
   try{
     const result=await post.send(gift);sound.fx('sent');
     await finished(result);
-  }catch(error){note(error.message,4500);}finally{$('send').disabled=false;}
+  }catch(error){note(error.message,4500);}finally{$('send').disabled=false;updateLetter();}
 };
 on('account',async()=>{
   try{if(post.email){await post.logout();openBox();}else{backTo='box';overlay('login');}}
@@ -5171,7 +5288,7 @@ async function init(){
     $('loading').querySelector('p').textContent='请使用支持 WebGL 2 的浏览器，开启硬件加速后重新打开。';
   }
 }
-addEventListener('hashchange',()=>{if(location.hash.startsWith('#gift='))location.reload();});
+addEventListener('hashchange',()=>{if(/^#(gift|photo)=/.test(location.hash))location.reload();});
 init();
 
 })();
