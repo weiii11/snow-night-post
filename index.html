@@ -645,6 +645,7 @@ function buildVillage(K) {
   const { T,scene,group,box,ball,cyl,rod,material,mesh,glow,bulb,shadow,solid } = K;
   const town = group(scene);
   K.facades=[];
+  K.stalls=[];
   function protect(x,z,yaw,width,depth,lip){
     const c=Math.cos(yaw),s=Math.sin(yaw);
     K.facades.push({x:x+s*lip/2,z:z+c*lip/2,c,s,halfW:width/2+.32,halfD:(depth+lip)/2+.32});
@@ -1420,6 +1421,7 @@ function buildVillage(K) {
     }
   }
   function marketStall(x,z,yaw,style,index) {
+    K.stalls.push({x,z,yaw,style,index});
     const g=group(town,x,0,z);
     g.rotation.y=yaw;
     const width=3.65,depth=2.6,p=width/2,q=depth/2;
@@ -2121,9 +2123,11 @@ function buildLife(K) {
     for(let i=0;i<8;i++) {
       addPerson({walk:true,cx:(i%2?1:-1)*3.7,cz:11.91,rx:1.9,rz:4.4,pace:i%2?.218:-.187,phase:i*TAU/8+.11});
     }
-    for(const [x,z,angle] of [[-9.5,9,1.35],[-10,14,1.75],[-9,19,2.18],[9.5,9,-1.33],[10.1,14,-1.76],[9,19,-2.2],[-6.8,-9.9,.4],[-2.25,-10.5,.12],[2.3,-10.5,-.05],[6.9,-10,-.3],[-16,-9,.94]]) {
+    for(const stall of K.stalls) {
+      const {x,z,yaw:angle}=stall;
       const s=sin(angle),c=cos(angle);
-      addPerson({x:x+.45*c+.68*s,z:z-.45*s+.68*c,heading:angle,stall:true,scale:.99,bag:false});
+      addPerson({x:x+.45*c+.68*s,z:z-.45*s+.68*c,heading:angle,stall,scale:.99,bag:false,
+        attention:0,welcome:-30,nearby:false,lastSeen:0});
       const offset=x===9.5?.35:-.59;
       addPerson({x:x+offset*c+2.05*s,z:z-offset*s+2.05*c,heading:angle+PI+.22,bag:true});
     }
@@ -2215,6 +2219,34 @@ function buildLife(K) {
       node.position.set(x,y,z);node.rotation.set(rx,ry,rz);node.updateMatrix();
       world.multiplyMatrices(origin.matrix,node.matrix);
     }
+    // Offset each keeper's rhythm. Hands move over the gap left in the
+    // merchandise. The outer arm is free to greet a visitor without hitting the urn.
+    function serve(p,t,player){
+      const {style,index}=p.stall;
+      const clock=p.phase+t*(.73+.057*(index%6));
+      const dx=player?player.x-p.x:0,dz=player?player.z-p.z:0;
+      const across=dx*cos(p.heading)-dz*sin(p.heading);
+      const ahead=dx*sin(p.heading)+dz*cos(p.heading);
+      const close=ahead>.55 && Math.abs(across)<(p.nearby?1.92:1.52)
+        && dx*dx+dz*dz<(p.nearby?12.25:9.61);
+      if(close&&!p.nearby&&t-p.welcome>11)p.welcome=t;
+      p.nearby=close;
+      const dt=Math.min(.12,Math.max(0,t-p.lastSeen));
+      p.lastSeen=t;
+      const elapsed=t-p.welcome;
+      const nod=Math.max(0,1-Math.abs(elapsed-.69)/.39);
+      const wave=elapsed<2.35?T.MathUtils.smoothstep(elapsed,.18,.82)*(1-T.MathUtils.smoothstep(elapsed,1.65,2.35)):0;
+      const look=close?T.MathUtils.clamp(Math.atan2(across,ahead),-.63,.63):0;
+      p.attention+=(look-p.attention)*(1-Math.exp(-dt*4));
+      p.busy=(1-wave)*(.5+.5*sin(clock*1.46));
+      p.sweep=sin(clock*(style===0?3.72:2.28))*(.32+.68*p.busy);
+      p.lean=.032+.096*p.busy+.012*sin(clock*2.1);
+      p.turn=.096*sin(clock)+p.attention*.25;
+      p.shift=.034*sin(clock*.88);
+      p.look=p.attention*.75+(.23*sin(clock+.5)-.15)*(1-wave);
+      p.nod=.018+.29*p.busy+.031*sin(clock*2.5)+.214*nod*nod*(3-2*nod);
+      p.hello=wave*(index%3===1?.42:1);
+    }
     const littleWords=['圣诞快乐！','嘿，今天过得怎么样？','雪又下大了，好美啊。','试试树旁的扭蛋机吧！','晚上好！记得暖暖手。'];
     let greetingTime=-16,greeter=-1,sequence=0;
     return (t,player,entered,camera)=>{
@@ -2229,7 +2261,8 @@ function buildLife(K) {
         const pulse=p.phase*3+t*(p.skate?2.3:5.2);
         const step=mobile?sin(pulse):0;
         const scale=p.scale,h=p.skate?.128:p.stall?.068:0;
-        let gaze=0;
+        if(p.stall)serve(p,t,entered?player:null);
+        let gaze=p.stall?p.look:0;
         if(entered && !p.skate && !p.roast && !p.stall && player) {
           const dx=player.x-x,dz=player.z-z,near=dx*dx+dz*dz;
           const delta=Math.atan2(dx,dz)-heading;
@@ -2251,8 +2284,14 @@ function buildLife(K) {
         const bob=mobile?-.025*step*step:.003*sin(t*1.3+p.phase);
         origin.position.y+=scale*bob;
         origin.rotation.order='YXZ';
-        origin.rotation.x=p.skate?.154:p.roast?.092:p.stall?.056:0;
-        origin.rotation.z=p.skate?-.159+sin(pulse)*.068:step*.017;
+        origin.rotation.x=p.skate?.154:p.roast?.092:p.stall?p.lean:0;
+        origin.rotation.z=p.skate?-.159+sin(pulse)*.068:p.stall?p.shift:step*.017;
+        if(p.stall){
+          origin.rotation.y+=p.turn;
+          // Bend from the waist, not the floor.
+          origin.position.y+=.84*scale;
+          origin.translateY(-.84*scale);
+        }
         origin.updateMatrix();world.copy(origin.matrix);
         set(coat,p.coat,0,1.39*(1-p.length),0,p.width,p.length,p.width);
         set(scarf,p.scarf,0,1.305,0);
@@ -2270,7 +2309,7 @@ function buildLife(K) {
           set(fabric,0x85533a,-.023,1.114,.17,.032,.597,.024,0,0,-.74);
           set(fabric,0xd29a57,-.204,.868,.155,.038,.043,.011,0,.13,0);
         }
-        pivot(neckPivot,0,1.363,0,waving?.112*sin((t-greetingTime)*5):p.roast?.19:-.031,gaze,0);
+        pivot(neckPivot,0,1.363,0,waving?.112*sin((t-greetingTime)*5):p.roast?.19:p.stall?p.nod:-.031,gaze,p.stall?-.7*p.shift:0);
         set(face,p.skin,0,0,0);
         set(hair,p.hair,0,.017,0,1,p.hatMode===3?1.15:.84,1);
         if(p.hatMode!==3){
@@ -2294,10 +2333,22 @@ function buildLife(K) {
           const lifting=p.roast&&left,waveNow=left?wave:0;
           const holding=p.drink&&!left;
           const bend=p.skate?.88+sin(pulse)*.29:p.roast?.22:holding?.15:p.parcel?.25:.118;
-          const raiseArm=lifting?-1.22:holding?-.4:p.skate?-.52*front:p.stall?-.71:front*.31;
-          pivot(armPivot,sign*.184,1.295,0,raiseArm,0,sign*(bend+waveNow*.91));
+          let raiseArm=lifting?-1.22:holding?-.4:p.skate?-.52*front:front*.31;
+          let elbow=lifting?-.53:waveNow?-.1:holding?-1.67:-.23;
+          let spread=sign*(bend+waveNow*.91),reach=0;
+          if(p.stall){
+            const hello=left?0:p.hello;
+            const active=left===(p.stall.index%2===1)?1:.48;
+            const stroke=active*p.sweep*sign;
+            raiseArm=-.77-.16*stroke-.36*hello;
+            elbow=-1.16+.22*p.busy+.24*stroke-.88*hello;
+            spread=sign*(.094+.06*stroke)+hello*.69;
+            reach=-sign*(.16+.14*p.busy)+.15*stroke;
+          }
+          pivot(armPivot,sign*.184,1.295,0,raiseArm,reach,spread);
           set(sleeve,p.coat,0,0,0);
-          forearm.makeRotationX(lifting?-.53:waveNow?-.1:holding?-1.67:p.stall?-.83:-.23);
+          forearm.makeRotationX(elbow);
+          if(p.stall&&!left&&p.hello)forearm.multiply(wrist.makeRotationZ(p.hello*(.51+.39*sin((t-p.welcome)*8.4))));
           if(waveNow)forearm.multiply(wrist.makeRotationZ(-waveNow*(1.91+sin(t*10)*.34)));
           forearm.setPosition(0,-.267,0);
           world.multiply(forearm);
@@ -2321,6 +2372,7 @@ function buildLife(K) {
             set(mallows,0xffe5c9,0,-.267-tip,-.101,.056,.105,.056,.14);
           }
         }
+        if(p.stall)origin.matrix.copy(floorSpace);
         for(const sign of [-1,1]){
           const gait=frontStep(p,step*sign);
           pivot(legPivot,sign*.107,.745,0,gait,0,p.skate?.22*sign:.014*sign);
@@ -3559,45 +3611,104 @@ function hangFestival(K){
       }
     }
   }
-  // The return view down the lane: a winged letter of golden wire, hung
-  // beyond the opening camera so the first view through the gate stays clear.
-  const letter=group(scene,0,10.78,26.58);
-  letter.rotation.y=PI;
-  function trace(path,n,r){
-    let last=path(0);
-    for(let j=0;j<=n;j++){
-      const pt=path(j/n);
-      if(j && (j%6===0||j===n)){rod(letter,last,pt,.015,gilt,4);last=pt;}
-      bulb(letter,...pt,r, j%5?0xffc452:0xffedba,r*12);
-    }
+  // A lantern of folded vellum with a wax seal, set into a fir wreath.
+  // The sign tilts towards the lane. All fittings stay behind the opening shot.
+  const sign=group(scene,0,11.67,26.5);
+  sign.rotation.y=PI;
+  const wreath=group(sign);
+  wreath.rotation.x=.43;
+  const leaves=[0x104632,0x1d563d,0x123729,0x347154];
+  const paper=material(0xffc479,{emissive:0xffab47,emissiveIntensity:1.04});
+  const flap=material(0xffe4a0,{emissive:0xffc673,emissiveIntensity:1.52});
+  const copper=material(0xad5523,{roughness:.38,metalness:.34});
+  function disc(p,x,y,z,r,d,paint){
+    cyl(p,x,y,z,r,r,d,paint,28).rotation.x=PI/2;
   }
-  function edge(a,b){
-    trace(t=>a.map((x,i)=>x+(b[i]-x)*t),Math.ceil(Math.hypot(...a.map((x,i)=>x-b[i]))/.076),.039);
+  // Folded edges are raised to hold their shape from oblique angles.
+  box(wreath,0,0,.055,3.24,1.99,.186,copper);
+  box(wreath,0,0,.152,3.15,1.90,.076,gilt);
+  box(wreath,0,0,.203,3.02,1.78,.044,paper);
+  for(const s of [-1,1]){
+    rod(wreath,[1.51*s,-.89,.234],[.31*s,.048,.234],.028,copper);
+    rod(wreath,[1.51*s,.88,.259],[0,-.16,.259],.052,copper);
+    for(const y of [-.947,.947])rod(wreath,[0,y,.211],[1.56*s,y,.211],.023,gilt,5);
+    rod(wreath,[1.55*s,.936,.211],[1.55*s,-.936,.211],.023,gilt,5);
+  }
+  const fold=new T.BufferGeometry();
+  fold.setAttribute('position',new T.Float32BufferAttribute([-1.5,.89,.256,0,-.15,.256,1.5,.89,.256],3));
+  fold.computeVertexNormals();
+  mesh(wreath,fold,flap);
+  const seal=group(wreath,0,-.12,.31);
+  for(let j=0;j<12;j++){
+    const a=tau*j/12,r=.304+.017*sin(j*6.92);
+    ball(seal,r*cos(a),r*sin(a),0,.119,.114,.069,enamel,6);
+  }
+  disc(seal,0,0,.032,.369,.105,enamel);
+  disc(seal,0,0,.09,.316,.03,brass);
+  disc(seal,0,0,.11,.287,.02,enamel);
+  const heart=new T.Shape();
+  heart.moveTo(0,-.187);
+  heart.bezierCurveTo(-.42,.09,-.103,.24,0,.102);
+  heart.bezierCurveTo(.103,.24,.42,.09,0,-.187);
+  mesh(seal,new T.ShapeGeometry(heart,8),light,0,0,.124);
+  for(const s of [-1,1])glow(wreath,s*.92,.27,.32,3.83,0xffb953,.52);
+
+  mesh(wreath,new T.TorusGeometry(2.07,.159,6,56),leaves[2]);
+  for(let j=0;j<80;j++){
+    const a=j*tau/80,x=sin(a),y=cos(a);
+    const sprig=group(wreath,2.067*x,2.067*y,0);
+    sprig.rotation.z=-a;
+    for(const s of [-1,1]){
+      const leaf=ball(sprig,.092,s*.166,.042+.04*sin(13*j),.364,.136,.126,leaves[(j+s+4)%4],5);
+      leaf.rotation.z=s*(.49+.18*sin(j*7));
+    }
+    const r=.166*cos(1.17*j);
+    bulb(sprig,0,r,.305,.032,j%3?0xffc052:0xffe798,.43);
+    bulb(sprig,.067,-r,.265,.014,0xffb542,.217);
+    if(j%4===2){
+      const size=j%8===2?.164:.115;
+      ball(sprig,0,-.043,.211,size,size,size,j%8===2?enamel:brass,9);
+      bulb(sprig,-.051,.025,.211+size,.014,0xffd571,.27);
+    }
+    if(j%10===0)glow(sprig,0,0,.28,1.5,0xff9b30,.65);
+  }
+  const bow=group(wreath,0,2.085,.35);
+  bow.scale.setScalar(1.28);
+  for(const s of [-1,1]){
+    ribbon(bow,(t,u)=>{
+      const a=t*tau,w=.5-.5*cos(a);
+      return [s*(.045+.78*w),.16*w+.10*sin(a)+u*(.09+.233*w),.14+.19*sin(a)+.06*(1-u*u)];
+    },32);
+    ribbon(bow,(t,u)=>[s*(.05+.71*t+.149*u+.054*sin(6*t)),-.678*t+.096*u+.101*(1-Math.abs(u))*t**8,.21+.13*sin(t*PI)+.04*u*t],18);
+  }
+  ball(bow,0,.048,.251,.17,.164,.147,enamel,10);
+
+  // Parabolic swags lead from the timber posts to the wreath. Suspend little
+  // brass stars from the wire, keeping the clock and roofs visible between them.
+  function star(x,y,z,drop,size){
+    const g=group(sign,x,y-drop,z);
+    rod(g,[0,drop,0],[0,size*.91,0],.011,brass,4);
+    const shape=new T.Shape();
+    for(let j=0;j<10;j++){
+      const a=j*PI/5,r=size*(j%2?.44:1);
+      if(j)shape.lineTo(sin(a)*r,cos(a)*r);
+      else shape.moveTo(0,r);
+    }
+    shape.closePath();
+    mesh(g,new T.ExtrudeGeometry(shape,{steps:1,depth:.034,bevelSegments:1,bevelSize:.032,bevelThickness:.032}),brass);
+    mesh(g,new T.ShapeGeometry(shape),light,0,0,.072);
+    glow(g,0,0,.085,1.8,0xffbb47,.67);
   }
   for(const s of [-1,1]){
-    for(let i=0;i<8;i++){
-      const k=i/7,reach=6.04-3.91*k;
-      const feather=(t,u)=>[s*(1.04+t*reach),.48-.94*k+(2.1-2.82*k)*t
-          +(.19-.46*k)*sin(t*PI)+.24*sin(2*PI*t)*sin(PI*t)+u*(.037+.106*sin(PI*t)),.12*sin(t*PI)-.23*k];
-      for(const u of [-1,1])trace(t=>feather(t,u),Math.round(reach*11),.026);
-      for(let j=1;j<=reach*7;j++)bulb(letter,...feather(j/(reach*7),sin(j*13)),.019,0xffd573,.25);
-    }
-    edge([0,.63,.06],[s*1.09,.63,.06]);
-    edge([s*1.09,.63,.06],[s*1.09,-.63,.06]);
-    edge([s*1.09,-.63,.06],[0,-.63,.06]);
-    edge([s*1.09,.63,.06],[0,-.15,.06]);
-    edge([s*1.09,-.63,.06],[s*.37,.105,.06]);
-    for(let i=0;i<3;i++){
-      trace(t=>[s*(.43+6.9*t),-.52-1.96*t-(.9+i*.44)*sin(t*PI),t*1.49],68,.022);
+    let last=[s*1.82,.93,.46];
+    for(let j=1;j<=42;j++){
+      const t=j/42;
+      const x=s*(1.82+4.61*t),y=.93-2.02*t-5.93*t*(1-t),z=.46+7.38*t;
+      if(j%3===0){rod(sign,last,[x,y,z],.023,cable,4);last=[x,y,z];}
+      bulb(sign,x,y-.03,z,j%4?.022:.041,j%4?0xffc675:0xffe3a1,j%4?.26:.49);
+      if(j===9||j===22||j===34)star(x,y,z,j===22?1.63:.81,j===22?.272:.172);
     }
   }
-  box(letter,0,0,-.04,2.13,1.235,.07,0x7f1431);
-  ball(letter,0,-.09,.092,.188,.188,.08,enamel,12);
-  for(let j=0;j<8;j++){
-    const a=j*tau/8;
-    bulb(letter,.12*sin(a),-.09+.12*cos(a),.182,.018,0xffe19b,.17);
-  }
-  glow(letter,0,0,.23,4.7,0xffad52,.47);
 }
 
 // A distant mail run over the north roofs. All static pieces share one pivot.
@@ -3815,7 +3926,7 @@ const walks={
   cake:{name:'甜点橱窗',view:[-2.9,-16.91,-.09,-.145]},
   tree:{name:'圣诞树',action:'许一个愿',spot:[0,0,6.2],view:[-.85,5.65,.13,.49],bounds:[2.6,12.8,2.6]},
   gate:{name:'集市入口',view:[0,13,.052,.207]},
-  letter:{name:'飞信灯翼',view:[0,7.5,Math.PI,.36]}
+  letter:{name:'圣诞信灯',view:[0,7.5,Math.PI,.38]}
 };
 function stroll(K,canvas,camera,player,hooks){
   const {T}=K;
