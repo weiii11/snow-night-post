@@ -5362,7 +5362,7 @@ function fade(){
 function go(id){
   const returning=mode==='machine';
   backTo='';overlay();token++;modeUI('market');world.go(id);
-  if(id==='gate'||returning||id==='machine'){
+  if(id==='gate'||returning){
     write('tip',touch?'左下方滑动行走，拖动画面看四周':'拖动环顾，点雪地或按 WASD 行走');
     visible('tip',true);clearTimeout(hint);hint=setTimeout(()=>visible('tip',false),6000);
   }
@@ -5383,6 +5383,7 @@ function approach(){
 }
 function onTarget(id){
   focus=id;visible('interact',!!id);
+  if(id==='machine')visible('tip',false);
   if(id)write('interact',id==='machine'?'走近水晶球':walks[id].action);
   document.querySelector('.jump').hidden=id==='machine';
 }
