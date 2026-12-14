@@ -478,15 +478,19 @@ function winterLight(K,renderer) {
     side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 v;
-    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float hash(vec2 p){
+      vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+      q+=dot(q,q.yzx+33.33);
+      return fract((q.x+q.y)*q.z);
+    }
     float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
       return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
     void main(){vec3 p=normalize(v);float h=clamp(p.y,0.,1.);vec2 uv=p.xz/(.28+h);
       float cloud=.55*noise(uv*5.)+.30*noise(uv*11.)+.15*noise(uv*22.);
-      vec3 sky=mix(vec3(.29,.405,.62),vec3(.031,.091,.247),smoothstep(0.,.61,h));
-      sky+=vec3(.10,.11,.135)*(cloud-.46);float m=distance(p,normalize(vec3(-.39,.354,-1.)));
+      vec3 sky=mix(vec3(.31,.432,.655),vec3(.026,.103,.264),smoothstep(0.,.72,h));
+      sky+=vec3(.104,.128,.159)*(cloud-.46);float m=distance(p,normalize(vec3(-.39,.354,-1.)));
       sky+=vec3(.58,.53,.35)*(1.-smoothstep(.022,.024,m)) + vec3(.16,.18,.17)*exp(-8.*m);
-      sky+=vec3(.13,.075,.034)*exp(-9.*h)+vec3(.22,.17,.10)*exp(-49.*abs(m-.021));
+      sky+=vec3(.174,.081,.024)*exp(-7.*h)+vec3(.22,.17,.10)*exp(-49.*abs(m-.021));
       gl_FragColor=vec4(sky,1.);}`
   });
   const dome=mesh(stage,new T.SphereGeometry(130,52,32),skyMat);dome.renderOrder=-20;dome.userData.skipBatch=true;
@@ -1374,6 +1378,19 @@ function buildVillage(K) {
   tower(town,-25.9,-32,3.05,15.8,5.65,true);
   tower(town,-14.8,-38,2.50,15.3,6.25);
   tower(town,27.2,-26,2.77,13.2,5.3,true);
+  // A lit clock at the end of the narrow lane through the south gate.
+  tower(town,-.06,40.6,3.1,10.16,3.9,true);
+  const entry=group(town,-.06,0,38.96);
+  box(entry,0,1.44,0,2.18,2.9,.26,beam);
+  for(const s of [-1,1]){
+    box(entry,s*.47,1.51,-.14,.82,2.62,.055,chestnut);
+    box(entry,s*.47,1.97,-.18,.64,1.34,.042,amber);
+    box(entry,s*.47,1.97,-.22,.056,1.34,.04,beam);
+    box(entry,s*.47,1.97,-.22,.64,.056,.04,beam);
+  }
+  box(entry,0,3,-.19,2.59,.18,.7,snow);
+  for(let i=-6;i<=6;i++)bulb(entry,.19*i,2.85,-.53,.038,0xffd177,.46);
+  glow(entry,0,1.84,-.41,5.38,0xffad54,.64);
 
   function ring(g,x,y,z,r,tube,mat,segments=16) {
     return mesh(g,new T.TorusGeometry(r,tube,5,segments),mat,x,y,z);
@@ -1470,6 +1487,22 @@ function buildVillage(K) {
     box(g,0,.953,q-.028,width+.28,.102,.49,warmWood);
     panel(g,0,1.005,q-.028,width+.26,.478,15).rotation.x=-Math.PI/2;
     box(g,0,.874,q+.158,width+.21,.068,.099,brass);
+    // Fir swags follow the lip of each counter, below the merchandise.
+    const berry=material(0xbd1423,{roughness:.21,metalness:.36});
+    for(let j=-13;j<=13;j++){
+      const x=j*.14,y=.777+.064*Math.cos(j*tau/12);
+      ball(g,x,y,q+.235,.173,.082,.104,j%2?0x164232:0x25543a,5).rotation.z=.31*Math.sin(j*5);
+      if(j%2===0){
+        const r=j%6===0?.081:.052;
+        ball(g,x,y-.055,q+.324,r,r,r,j%3?gold:berry,6);
+      }
+      bulb(g,x+.048,y+.036*Math.sin(j*8),q+.357,.013,0xffce71,.19);
+    }
+    for(let j=-16;j<=16;j++){
+      const x=j*.103;
+      bulb(g,x,2.152+.029*Math.cos(j*1.69),q+.691,.017,0xffe694,.216);
+      if(j%4===0)glow(g,x,2.125,q+.692,.69,0xff9838,.4);
+    }
     box(g,0,2.455,q-.02,width+.15,.215,.186,oak);
     gable(g,0,high-.04,0,width,rise,depth,facadeColor);
     const face=q+.035;
@@ -1609,7 +1642,12 @@ function buildLife(K) {
         const t=j/count;
         const p=[start[0]*(1-t)+end[0]*t,y-dip*4*t*(1-t),start[2]*(1-t)+end[2]*t];
         rod(parent,prev,p,w,m,4);
-        if(to && j%2===0) bulb(parent,p[0],p[1]-.04,p[2],.031,to,.33);
+        if(to && j%2===0) bulb(parent,p[0],p[1]-w-.022,p[2],.031,to,.33);
+        if(w>.05){
+          const x=p[0]*(1+.078/r),z=p[2]*(1+.078/r);
+          bulb(parent,x,p[1]+.006,z,.014,0xffe091,.19);
+          if(j===3||j===5)ball(parent,x,p[1]-.042,z,.039,.048,.039,j===3?gold:lacquer,6);
+        }
         prev=p;
       }
     }
@@ -1707,6 +1745,28 @@ function buildLife(K) {
     }
     // The rotating diorama sits inside a fixed illuminated proscenium.
     circle(base,3.79,.16,3.712,claret,48);
+    // A sunburst of inset lamps, fixed above the moving horses.
+    const gilding=material(0xd29146,{metalness:.45,roughness:.32,emissive:0x853d0d});
+    circle(base,3.73,.023,3.626,gilding,64);
+    arc(base,0,0,32,(p,i)=>{
+      box(p,0,3.594,2.39,i%2?.043:.084,.04,2.65,i%2?claret:gold);
+      for(let j=0;j<15;j++){
+        if(i%2 && j<5)continue;
+        const r=1.13+j*.179;
+        bulb(p,0,3.55,r,i%2?.024:.038,j%3?0xffe9af:0xffbc66,i%2?.23:.37);
+      }
+      for(let k=1;k<=2;k++){
+        const a=k*TAU/96;
+        bulb(p,3.64*sin(a),3.551,3.64*cos(a),.029,0xffdf97,.32);
+      }
+      if(i%2===0){
+        glow(p,0,3.53,2.72,1.64,0xff922b,.39);
+        // Follow the seams of the scalloped tent from its finial to the rim.
+        for(const [r,y,r2,y2,n] of [[.15,5.82,.51,5.37,3],[.51,5.37,1.66,4.82,6],[1.66,4.82,3.29,4.35,9],[3.29,4.35,4.06,4.22,4]]){
+          for(let j=0;j<n;j++)bulb(p,0,y+(y2-y)*j/n+.035,r+(r2-r)*j/n,.019,0xffd186,.22);
+        }
+      }
+    });
     circle(base,3.93,.055,3.83,gold,48);
     circle(base,3.96,.4,4.047,lacquer,48);
     circle(base,3.9,.055,4.24,gold,48);
@@ -1719,6 +1779,10 @@ function buildLife(K) {
       for(const side of [-1,1]){
         rod(p,[side*.23,.01,.205],[side*.48,.114,.147],.025,gold,4);
         ball(p,side*.466,.123,.159,.048,.054,.04,gold,5);
+        for(let k=0;k<=12;k++){
+          const a=k*.41-1.52,r=.143-k*.009;
+          bulb(p,side*(.402+r*cos(a)),.028+r*sin(a),.208,.015,0xffde8a,.16);
+        }
       }
       for(let j=0;j<7;j++) {
         const x=(j-3)*.213;
@@ -1736,6 +1800,9 @@ function buildLife(K) {
       cyl(p,0,.642,0,.149,.124,.39,lacquer,8);
       cyl(p,0,.85,0,.146,.14,.055,gold,8);
       cyl(p,0,3.39,0,.186,.058,.391,lacquer,8);
+      for(const y of [.96,1.023,3.04,3.12])cyl(p,0,y,0,.092,.092,.045,gold,8);
+      ball(p,0,3.31,.156,.078,.085,.078,amber);
+      glow(p,0,3.31,.237,.88,0xffaa4b,.69);
       for(let j=0;j<6;j++) bulb(p,0,1.05+j*.39,.061,.033,0xffd687,.23);
     });
     cyl(base,0,6.02,0,.033,.052,.664,gold,8);
@@ -2554,6 +2621,14 @@ function buildAtelier(K) {
   for (let i = 0; i < 126; i++) {
     const y = range(1.4, 12.3), a = i * 2.399;
     bulb(tree, ...circle(a,y,pointRadius(y) + range(-.09, .21)), .019, 0xffb455, .19);
+  }
+  // Scatter tiny warm pin lights between the existing swags, weighted toward
+  // the wider lower tiers. Keep the seeded ornament layout unchanged.
+  for(let i=1;i<=1360;i++){
+    const h=(i*.754877666)%1, y=1.25+11.59*(1-pow(h,.59));
+    const a=i*2.39996323+.084*sin(i*67);
+    const r=pointRadius(y)+.065+.167*sin(i*19.71);
+    bulb(tree,...circle(a,y,r),.014+.005*cos(i*28),i%4?0xffbf65:0xffefba,.154+.072*sin(i*51));
   }
   const starHeight = 13.26;
   function starburst(parent, long, short, mid, lit) {
@@ -3400,6 +3475,206 @@ function dressSquare(K){
   };
 }
 
+// Suspended street decorations. Coordinates are in metres, like the shopfronts.
+function hangFestival(K){
+  const {T,scene,group,ball,mesh,cyl,box,rod,material,bulb,glow}=K;
+  const {sin,cos,PI}=Math,tau=2*PI;
+  const cable=0x463539;
+  const brass=material(0xffb542,{metalness:.68,roughness:.23,emissive:0x682c05});
+  const gilt=material(0xffcf6a,{metalness:.48,roughness:.29,emissive:0x9d4e10});
+  const enamel=material(0xd70a20,{roughness:.18,metalness:.4,emissive:0x440202});
+  const velvet=material(0xc81023,{roughness:.48,side:T.DoubleSide,emissive:0x3d0204});
+  const light=material(0xffe5b0,{emissive:0xffb233,emissiveIntensity:2});
+  // The turned rim rolls back toward a recessed lamp and brass clapper.
+  const profile=[[.44,-.896],[.49,-.91],[.504,-.89],[.493,-.857],[.426,-.785],
+    [.356,-.656],[.312,-.48],[.3,-.26],[.281,-.172],[.23,-.108],[.119,-.06],[0,-.055]];
+  const bellShape=new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),24);
+  function bell(p,s){
+    const b=group(p,.159*s,-.05,0);
+    b.rotation.z=s*.49;
+    mesh(b,bellShape,brass);
+    for(const [y,r,h] of [[-.83,.479,.033],[-.657,.368,.023],[-.38,.321,.025],[-.114,.251,.029],[-.056,.097,.12]]){
+      cyl(b,0,y,0,r*.976,r,h,gilt,24);
+    }
+    cyl(b,0,-.873,0,.45,.455,.031,light,24);
+    ball(b,0,-.927,0,.111,.106,.111,brass,10);
+    glow(b,0,-1.005,0,1.77,0xffaf43,.76);
+    for(let i=0;i<24;i++){
+      const a=tau*i/24;
+      bulb(b,.421*sin(a),-.745,.421*cos(a),.012,0xffd15b,.14);
+    }
+  }
+  // Fold each ribbon from a continuous strip, with a gold cord on both edges.
+  function ribbon(p,path,steps){
+    const v=[],idx=[];
+    for(let i=0;i<=steps;i++){
+      for(let j=0;j<=4;j++){
+        const point=path(i/steps,(j-2)*.5);
+        v.push(...point);
+        const n=i*5+j;
+        if(i&&j)idx.push(n-6,n-1,n,n-6,n,n-5);
+        if(!j||j===4)bulb(p,...point,.012,0xffb946,.136);
+      }
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();
+    mesh(p,g,velvet);
+  }
+  function chimes(p){
+    for(const s of [-1,1]){
+      bell(p,s);
+      ribbon(p,(t,u)=>{
+        const a=t*tau,w=.5-.5*cos(a);
+        return [s*(.04+.64*w+.022*sin(u*PI)),.27*w+.063*sin(a)+u*(.09+.165*w),.18+.22*sin(a)+.045*(1-u*u)];
+      },32);
+      ribbon(p,(t,u)=>[s*(.05+.47*t+.135*u+.054*sin(5*t)),-.69*t+.07*u+.091*(1-Math.abs(u))*t**8,.275+.103*sin(t*PI)+.06*u*t],16);
+    }
+    ball(p,0,.06,.218,.156,.143,.156,enamel,10);
+    cyl(p,0,.06,.225,.155,.155,.078,gilt,12).rotation.z=PI*.5;
+  }
+  for(const s of [-1,1]){
+    // From the crown to the street facades, with a clear opening around the star.
+    const curve=t=>[s*(1.28+20*t),10.03-10.8*t*(1-t)-1.52*t, .18+10.97*t];
+    let last=curve(0);
+    for(let i=1;i<=84;i++){
+      const pt=curve(i/84);
+      if(!(i%3)){rod(scene,last,pt,.014,cable,4);last=pt;}
+      const [x,y,z]=pt;
+      bulb(scene,x,y-.037,z,.023,0xffd485,.33);
+      if(i<5||i>75)continue;
+      if(i===16){
+        const g=group(scene,x,y-.91,z);
+        g.rotation.y=-s*.36;
+        rod(g,[0,.19,0],[0,.924,0],.019,brass);
+        chimes(g);
+      }else if([9,25,33,46,59,72].includes(i)){
+        const drop=i%3===0?1.11:.64,r=i%2?.23:.15;
+        rod(scene,pt,[x,y-drop,z],.009,gilt,4);
+        cyl(scene,x,y-drop+r,z,.052,.059,.105,brass,7);
+        ball(scene,x,y-drop,z,r,r,r,i%3===0?enamel:brass,10);
+        bulb(scene,x-.38*r,y-drop+.52*r,z+.79*r,.022,0xffd482,.32);
+      }else if(i<12||i>20){
+        const n=2+Math.floor(3.7*(1+sin(i*1.699)));
+        for(let j=1;j<=n;j++)bulb(scene,x,y-.105*j,z,.014,j===n?0xffefba:0xffc268,j===n?.26:.157);
+      }
+    }
+  }
+  // The return view down the lane: a winged letter of golden wire, hung
+  // beyond the opening camera so the first view through the gate stays clear.
+  const letter=group(scene,0,10.78,26.58);
+  letter.rotation.y=PI;
+  function trace(path,n,r){
+    let last=path(0);
+    for(let j=0;j<=n;j++){
+      const pt=path(j/n);
+      if(j && (j%6===0||j===n)){rod(letter,last,pt,.015,gilt,4);last=pt;}
+      bulb(letter,...pt,r, j%5?0xffc452:0xffedba,r*12);
+    }
+  }
+  function edge(a,b){
+    trace(t=>a.map((x,i)=>x+(b[i]-x)*t),Math.ceil(Math.hypot(...a.map((x,i)=>x-b[i]))/.076),.039);
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<8;i++){
+      const k=i/7,reach=6.04-3.91*k;
+      const feather=(t,u)=>[s*(1.04+t*reach),.48-.94*k+(2.1-2.82*k)*t
+          +(.19-.46*k)*sin(t*PI)+.24*sin(2*PI*t)*sin(PI*t)+u*(.037+.106*sin(PI*t)),.12*sin(t*PI)-.23*k];
+      for(const u of [-1,1])trace(t=>feather(t,u),Math.round(reach*11),.026);
+      for(let j=1;j<=reach*7;j++)bulb(letter,...feather(j/(reach*7),sin(j*13)),.019,0xffd573,.25);
+    }
+    edge([0,.63,.06],[s*1.09,.63,.06]);
+    edge([s*1.09,.63,.06],[s*1.09,-.63,.06]);
+    edge([s*1.09,-.63,.06],[0,-.63,.06]);
+    edge([s*1.09,.63,.06],[0,-.15,.06]);
+    edge([s*1.09,-.63,.06],[s*.37,.105,.06]);
+    for(let i=0;i<3;i++){
+      trace(t=>[s*(.43+6.9*t),-.52-1.96*t-(.9+i*.44)*sin(t*PI),t*1.49],68,.022);
+    }
+  }
+  box(letter,0,0,-.04,2.13,1.235,.07,0x7f1431);
+  ball(letter,0,-.09,.092,.188,.188,.08,enamel,12);
+  for(let j=0;j<8;j++){
+    const a=j*tau/8;
+    bulb(letter,.12*sin(a),-.09+.12*cos(a),.182,.018,0xffe19b,.17);
+  }
+  glow(letter,0,0,.23,4.7,0xffad52,.47);
+}
+
+// A distant mail run over the north roofs. All static pieces share one pivot.
+// The runner lights and tail use the same point batch as the street lights.
+function winterExpress(K){
+  const {T,scene,group,rod,ball,box,bulb,glow,cyl}=K;
+  const {sin,cos}=Math;
+  const sleigh=group(scene);
+  sleigh.userData.dynamic=true;
+  const fur=0x472032,red=0xad0c1c,gold=0xffb542,cream=0xffedcb;
+  const line=(p,a,b,r,c)=>rod(p,[...a,0],[...b,0],r,c,5);
+  // Two small, antlered silhouettes with harnesses and split, bent legs.
+  const deer=[];
+  for(let k=0;k<2;k++){
+    const d=group(sleigh,-2.14-1.97*k,.16+k*.17,0);
+    deer.push(d);d.userData.dynamic=true;
+    ball(d,0,0,0,.55,.232,.207,fur,8);
+    line(d,[-.32,.02],[-.58,.445],.135,fur);
+    ball(d,-.68,.456,0,.237,.143,.144,fur,7);
+    bulb(d,-.912,.438,.02,.052,k?0xff3028:0xffba65,.51);
+    line(d,[-.58,.52],[-.37,.96],.032,gold);
+    line(d,[-.492,.706],[-.215,.878],.026,gold);
+    line(d,[-.47,.76],[-.61,.907],.02,gold);
+    for(const [x,y] of [[-.37,.96],[-.215,.878],[-.61,.907],[-.43,.218]]){
+      bulb(d,x,y,.046,.036,0xffd886,.30);
+    }
+    for(const s of [-1,1])for(const z of [-.111,.111]){
+      const mid=[s*.59+z,-.305,z];
+      rod(d,[s*.29,0,z],mid,.062,fur,5);
+      rod(d,mid,[s*.5+z*2,-.497+z,z],.038,fur,5);
+    }
+    for(let i=0;i<11;i++)bulb(d,.55+i*.091,.008-.055*sin(i*.31)-i*.006,.05,.023,0xffc566,.216);
+  }
+  box(sleigh,0,.043,0,1.98,.626,.85,red);
+  for(const s of [-1,1]){
+    const fin=group(sleigh,0,0,s*.429);
+    line(fin,[-1.052,.328],[.91,.328],.045,gold);
+    line(fin,[.84,-.21],[1.25,.69],.155,red);
+    line(fin,[-.79,-.188],[-1.17,.542],.081,red);
+    line(fin,[-1.06,-.48],[1.22,-.48],.048,gold);
+    for(const x of [-.717,.717])line(fin,[x,-.255],[x,-.48],.046,gold);
+    for(let i=0;i<26;i++){
+      bulb(fin,1.22-i*.099,-.48+.254*Math.pow(i/25,14),s*.044,.029,0xffdb94,.284);
+      bulb(fin,1.28-i*.098,.341+.35*Math.pow(1-i/25,11),s*.044,.026,0xffbc56,.243);
+    }
+    for(let j=0;j<8;j++){
+      const a=j*Math.PI/4;
+      bulb(fin,.225*cos(a),.05+.222*sin(a),s*.057,.04,0xffe195,.33);
+    }
+  }
+  ball(sleigh,.633,.55,0,.483,.555,.427,0x1c5144,8);
+  for(const x of [.49,.918])box(sleigh,x,1.07,0,.27,.267,.244,gold).rotation.z=-x;
+  ball(sleigh,-.394,.574,0,.326,.425,.315,red);
+  ball(sleigh,-.482,.964,0,.221,.229,.226,cream);
+  cyl(sleigh,-.388,1.264,0,.024,.251,.361,red,9).rotation.z=-.48;
+  ball(sleigh,-.26,1.442,0,.095,.095,.095,cream);
+  for(let i=1;i<=153;i++){
+    const f=i/153,x=1.2+f*f*5,y=-.355+sin(i*37)*(.083+.239*f)-f*f*.6;
+    bulb(sleigh,x,y,.28*cos(i*8),.032-.023*f,i%4?0xffbb48:0xffebb0,.294-.157*f);
+  }
+  glow(sleigh,1.36,-.37,0,1.7,0xffb552,.8);
+  return t=>{
+    const phase=(t+14.4)%48;
+    sleigh.visible=phase<39;
+    if(!sleigh.visible)return;
+    sleigh.scale.setScalar(Math.max(.001,Math.min(1,phase*.5,(39-phase)*.5)));
+    const x=64-phase*3.18;
+    const side=Math.max(0,Math.abs(x)-17);
+    sleigh.position.set(x,16.52+.009*x+sin(x*.29)*.19-.127*side,-9.2-.024*side*side);
+    sleigh.rotation.z=.009+.055*cos(x*.29)-.127*Math.min(1,side)*Math.sign(x);
+    deer.forEach((node,i)=>{
+      node.position.y=.16+.17*i+.068*sin(t*3.48+i);
+      node.rotation.z=.09*sin(t*3.48+i);
+    });
+  };
+}
+
 // A single depth-tested point batch for warm air around the market lights.
 // Each lamp has its own falloff, soft flicker and optical glint. No screen pass.
 function createRadiance(K) {
@@ -3539,7 +3814,8 @@ const walks={
   toys:{name:'玩具橱窗',view:[-7.96,-15.34,-.19,-.145]},
   cake:{name:'甜点橱窗',view:[-2.9,-16.91,-.09,-.145]},
   tree:{name:'圣诞树',action:'许一个愿',spot:[0,0,6.2],view:[-.85,5.65,.13,.49],bounds:[2.6,12.8,2.6]},
-  gate:{name:'集市入口',view:[0,13,.052,.207]}
+  gate:{name:'集市入口',view:[0,13,.052,.207]},
+  letter:{name:'飞信灯翼',view:[0,7.5,Math.PI,.36]}
 };
 function stroll(K,canvas,camera,player,hooks){
   const {T}=K;
@@ -3553,7 +3829,9 @@ function stroll(K,canvas,camera,player,hooks){
   addEventListener('blur',cancel);
   function setMode(v){mode=v;journey=null;cancel();focus='';hooks.onTarget('');}
   const enter=(id='gate',snap=false)=>{
-    const [x,z,a,b]=walks[id].view;
+    const portrait=innerWidth/innerHeight;
+    const [x,z,a,b]=id==='gate' && portrait<.68
+      ?[0,clamp(2.35+7.8/portrait,13,18.45),0,.207]:walks[id].view;
     const starting=mode==='arrival';
     setMode('market');player.set(x,1.65,z);yaw=a;pitch=b;zoom=0;
     if(!snap&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -3981,6 +4259,8 @@ function startWorld(T,canvas,hooks){
   const player=new T.Vector3(0,1.65,13);
   life(0,player,false);kit.update(0,0,false);
   const moments=dressSquare(K),radiance=createRadiance(K);
+  hangFestival(K);
+  const mailRun=winterExpress(K);
   K.compact(scene);
   const cocoa=typeof createCocoa==='function'?createCocoa(K,renderer):null;
   for(const obj of scene.children)if(obj.isMesh&&obj.material.isMeshStandardMaterial&&!obj.material.transparent){
@@ -4083,7 +4363,10 @@ function startWorld(T,canvas,hooks){
     }
     camera.updateProjectionMatrix();
     kit.update(t,roll,mode==='machine');
-    if(mode!=='machine'){radiance(t);moments(event,elapsed,light);weather(t,light*.25);camera.updateMatrixWorld();life(t,player,mode==='market'&&paths.walking,camera);}
+    if(mode!=='machine'){
+      mailRun(t);radiance(t);moments(event,elapsed,light);weather(t,light*.25);
+      camera.updateMatrixWorld();life(t,player,mode==='market'&&paths.walking,camera);
+    }
     renderer.render(mode==='machine'?vignette:scene,camera);
     if(mode==='machine'&&roll>=.94&&hooks.capsule){
       kit.capsuleCenter(center);
