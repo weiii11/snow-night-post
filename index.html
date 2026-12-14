@@ -4251,8 +4251,7 @@ function createPost(){
   }
   const newId=()=>'local-'+Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
   const publicPage='https://weiii11.github.io/snow-night-post/';
-  // Only enable uploads once anonymous delivery has been verified on the hosted Worker.
-  const parcelService='';
+  const parcelService='https://snow-night-parcels.huangww1122.chatgpt.site';
   post.photoLinks=!!(parcelService&&crypto.subtle&&location.protocol==='https:');
   const photoCode=/^([0-9a-f]{32})\.([\w-]{43})$/;
   function b64(data){
