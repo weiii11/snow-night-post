@@ -4787,7 +4787,7 @@ function createPost(){
     const saved=memory.get(localId)||await transaction('readonly',store=>store.get(localId));
     if(saved?.parcel===code&&saved.kind==='photo'&&saved.visibility==='friend'&&saved.expires>Date.now())return saved;
     if(!post.photoLinks)throw Error('当前浏览器无法解密照片，请复制完整链接到 Safari 或 Chrome 打开。');
-    const packet=match[3]?await snowMail(id):await receivePacket(id);
+    const packet=match[3]?await snowMail(id):await snowMail(id).catch(()=>receivePacket(id));
     if(packet.length<32||packet.length>301024)throw Error('照片来信不完整。');
     const key=await crypto.subtle.importKey('raw',bytes(secret.replaceAll('-','+').replaceAll('_','/')),'AES-GCM',false,['decrypt']);
     let plain;
