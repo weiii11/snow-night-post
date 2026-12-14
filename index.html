@@ -216,7 +216,7 @@ body[data-gift] .machine-title{top:calc(var(--top) + 49px);border-radius:16px;ba
     <label>写下祝福<textarea name="message" maxlength="100" rows="3" required placeholder="想把今晚的第一场雪寄给你。"></textarea></label>
     <label>署名<input name="sender" maxlength="16" placeholder="留空即为匿名"></label>
     <label>送给谁<select name="visibility"><option value="friend">一个朋友</option><option value="private">只留给自己</option><option value="public">送给大家</option></select></label>
-    <label id="route-choice" hidden>照片寄法<select id="photo-route"><option value="pocket">随信小照 · 无需照片服务器</option><option value="cloud">清晰照片 · 需连接照片服务器</option></select></label>
+    <label id="route-choice" hidden>照片寄法<select id="photo-route"><option value="cloud">清晰照片 · 加密短链接</option><option value="pocket">随信小照 · 无需照片服务器</option></select></label>
     <p class="fine" id="description"></p>
     <div class="line actions"><button type="button" class="outline" id="preview">看一眼</button><button type="submit" id="send" class="red">装进扭蛋</button></div>
   </form>
@@ -4658,7 +4658,21 @@ function createPost(){
   const parcelService='https://snow-night-parcels.huangww1122.chatgpt.site';
   post.photoLinks=!!(parcelService&&crypto.subtle&&location.protocol==='https:');
   post.photoLink=location.hash?.startsWith('#photo=');
-  const photoCode=/^([0-9a-f]{32})\.([\w-]{43})$/;
+  const photoCode=/^([0-9a-f]{32})\.([\w-]{43})(\.s)?$/;
+  async function snowMail(code,packet=null){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
+    try{
+      const res=await fetch('https://etpysrdazktdlrdhyafn.supabase.co/rest/v1/rpc/snow_letter',{
+        method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal,
+        headers:{apikey:'sb_publishable_DnXD1FzB6-qoW_kkdfteIw_iw3dnabk','Content-Type':'application/json'},
+        body:JSON.stringify({code,packet:packet?b64(packet):null})});
+      if(!res.ok)throw Error('暂时连不上照片邮局。');
+      const result=await res.json();
+      if(result?.full)throw Error('邮局暂时收满了。');
+      if(!result)throw Error('这颗扭蛋已过期或链接有误。');
+      return packet?result:bytes(result.data);
+    }finally{clearTimeout(timer);}
+  }
   function b64(data){
     let s='';
     for(let i=0;i<data.length;i+=16384)s+=String.fromCharCode(...data.subarray(i,i+16384));
@@ -4758,11 +4772,11 @@ function createPost(){
     const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt']);
     const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain);
     const packet=new Uint8Array(12+encrypted.byteLength);packet.set(iv);packet.set(new Uint8Array(encrypted),12);
-    const {id,expires}=await relay('',packet);
+    const {id,expires}=await snowMail(null,packet);
     if(!/^[0-9a-f]{32}$/.test(id)||!Number.isFinite(expires)||expires<=Date.now())throw Error('寄信失败。');
     g.expires=Math.min(g.expires,expires);
     g.id='local-'+id;
-    g.parcel=id+'.'+b64(raw).replaceAll('+','-').replaceAll('/','_').slice(0,-1);
+    g.parcel=id+'.'+b64(raw).replaceAll('+','-').replaceAll('/','_').slice(0,-1)+'.s';
   }
   async function unsealPhoto(code){
     const match=photoCode.exec(code);
@@ -4773,7 +4787,8 @@ function createPost(){
     const saved=memory.get(localId)||await transaction('readonly',store=>store.get(localId));
     if(saved?.parcel===code&&saved.kind==='photo'&&saved.visibility==='friend'&&saved.expires>Date.now())return saved;
     if(!post.photoLinks)throw Error('当前浏览器无法解密照片，请复制完整链接到 Safari 或 Chrome 打开。');
-    const packet=await receivePacket(id);
+    const packet=match[3]?await snowMail(id):await receivePacket(id);
+    if(packet.length<32||packet.length>301024)throw Error('照片来信不完整。');
     const key=await crypto.subtle.importKey('raw',bytes(secret.replaceAll('-','+').replaceAll('_','/')),'AES-GCM',false,['decrypt']);
     let plain;
     try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12)},key,packet.slice(12));}
