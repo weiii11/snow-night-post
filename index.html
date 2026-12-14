@@ -478,6 +478,7 @@ function winterLight(K,renderer) {
       vec3 sky=mix(vec3(.29,.405,.62),vec3(.031,.091,.247),smoothstep(0.,.61,h));
       sky+=vec3(.10,.11,.135)*(cloud-.46);float m=distance(p,normalize(vec3(-.39,.354,-1.)));
       sky+=vec3(.58,.53,.35)*(1.-smoothstep(.022,.024,m)) + vec3(.16,.18,.17)*exp(-8.*m);
+      sky+=vec3(.13,.075,.034)*exp(-9.*h)+vec3(.22,.17,.10)*exp(-49.*abs(m-.021));
       gl_FragColor=vec4(sky,1.);}`
   });
   const dome=mesh(stage,new T.SphereGeometry(130,52,32),skyMat);dome.renderOrder=-20;dome.userData.skipBatch=true;
@@ -570,6 +571,17 @@ function winterLight(K,renderer) {
     ball(g,0,height+.755,0,.055,.09,.055,brass);
     glow(g,0,height+.27,.12,2.65,0xffb15d,.68);
     shadow(g,0,0,.56,.46);warmth(g,0,0,2.85,2.85,.46);
+    const velvet=material(0xa71521,{roughness:.38,metalness:.18});
+    for(let i=0;i<18;i++){
+      const a=i*TAU/18, y=height-.18+.034*Math.sin(3*a);
+      ball(g,.155*Math.sin(a),y,.155*Math.cos(a),.051,.116,.049,i%2?0x123428:0x225141,5).rotation.z=.69*Math.cos(a);
+      if(i%3===0)ball(g,.197*Math.sin(a),y,.197*Math.cos(a),.041,.041,.041,i%2?velvet:brass);
+    }
+    for(const side of [-1,1]){
+      ball(g,side*.109,height-.18,.205,.134,.077,.045,velvet).rotation.z=side*.34;
+      box(g,side*.069,height-.332,.19,.068,.302,.022,velvet).rotation.z=side*.31;
+    }
+    ball(g,0,height-.182,.253,.062,.065,.033,brass);
     return [x,height-.04,z];
   }
   function string(a,b,dip){
@@ -579,6 +591,15 @@ function winterLight(K,renderer) {
       const f=i/n,p=a.map((u,j)=>u+(b[j]-u)*f);p[1]-=4*dip*f*(1-f);
       rod(stage,prev,p,.012,iron,4);
       if(i!==n)bulb(stage,p[0],p[1]-.04,p[2],.039,i%7===0?0xff965a:0xffdf98,.41);
+      if(i===Math.round(n*.5)||i===Math.round(n*.22)||i===Math.round(n*.78)){
+        const drop=i===Math.round(n*.5)?.46:.29;
+        const flake=group(stage,p[0],p[1]-drop,p[2]);
+        flake.rotation.y=a[0]>0?-.66:.66;
+        rod(flake,[0,.12,0],[0,drop,0],.007,brass,4);
+        const ray=(j,r)=>[Math.sin(j*TAU/12)*r,Math.cos(j*TAU/12)*r,0];
+        for(let j=0;j<12;j++)rod(flake,ray(j,j%2?.045:.145),ray(j+1,j%2?.145:.045),.009,glass,4);
+        bulb(flake,0,0,0,.021,0xffc668,.77);
+      }
       prev=p;
     }
   }
@@ -2797,7 +2818,7 @@ function buildAtelier(K) {
   const town = group(machine, 0, 1.105, 0);
   town.name = 'Village de Minuit';
   const paintedDusk = new T.ShaderMaterial({
-    side:T.DoubleSide,
+    side:T.BackSide,
     vertexShader:`
       varying vec2 local;
       void main(){
@@ -2827,7 +2848,11 @@ function buildAtelier(K) {
         #include <colorspace_fragment>
       }`,
   });
-  const diorama=mesh(town,new T.CylinderGeometry(.683,.67,.98,42,1,true,Math.PI-.999,1.998),paintedDusk,0,.494,0);
+  // Keep the night sky behind the village even at the limits of the close-up orbit.
+  const backdrop=new T.CylinderGeometry(.683,.67,.98,128,1,true);
+  const uv=backdrop.getAttribute('uv');
+  for(let i=0;i<uv.count;i++)uv.setX(i,(uv.getX(i)-.5)*TAU/1.998+.5);
+  const diorama=mesh(town,backdrop,paintedDusk,0,.494,0);
   diorama.userData.skipBatch=true;
   const townWood = material(0x664234, { roughness: .74 });
   const slate = material(0x364769, { roughness: .73 });
@@ -3805,7 +3830,7 @@ function createCocoa(K, renderer) {
     mitten.userData.skipBatch=true;
     const thumb=ball(grip,-.179,.148,.252,.151,.294,.141,wool,14);
     thumb.rotation.z=.653;thumb.userData.skipBatch=true;
-    const sleeve=lathe(grip,[[.469,-1.97],[.487,-1.48],[.489,-1.32],[.434,-.89],[.471,-.649],[.43,-.538],[.373,-.502]],woolDark,0,0,-.011,24);
+    const sleeve=lathe(grip,[[.54,-4.68],[.469,-1.97],[.487,-1.48],[.489,-1.32],[.434,-.89],[.471,-.649],[.43,-.538],[.373,-.502]],woolDark,0,0,-.011,24);
     sleeve.userData.skipBatch=true;
     cyl(grip,0,-.423,0,.33,.38,.34,trim,28);
     for(let i=0;i<22;i++){
@@ -3917,6 +3942,7 @@ function createCocoa(K, renderer) {
   };
 }
 
+
 function startWorld(T,canvas,hooks){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
@@ -3952,7 +3978,12 @@ function startWorld(T,canvas,hooks){
   let previous=performance.now(),width=0,height=0,event='',eventTime=0,paused=false,baseSpeed=1,skipDrink=false;
   const {clamp,lerp}=T.MathUtils;
   const paths=stroll(K,canvas,camera,player,{...hooks,
-    orbit(dx,dy){if(!startRoll){orbit=clamp(orbit+dx*2,-1.16,1.16);tilt=clamp(tilt+dy,-.28,.67);}},
+    orbit(dx,dy){
+      if(startRoll)return;
+      const direction=inspect?-1:1;
+      orbit=clamp(orbit+direction*dx*2,-1.16,1.16);
+      tilt=clamp(tilt+direction*dy,-.28,.67);
+    },
     zoom(dy){if(!startRoll){inspect=dy<0;hooks.inspection?.(inspect);}}
   });
   const film=document.createElement('canvas');
